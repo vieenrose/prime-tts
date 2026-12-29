@@ -35,7 +35,7 @@ flowchart LR
         PV["Enroll Once -> .pvoice\nKV-Cache Prefix (<= 62 frames)"]
     end
 
-    subgraph AM["Phase 2: Acoustic Model (In Progress)"]
+    subgraph AM["Phase 2: Acoustic Model (26.14M, POSL v1.0)"]
         direction TB
         AR["Causal AR Backbone\n+ Monotonic Pointer"]
         LSD["1-2 Step LSD Head\n12.5 Hz (32-d latent)"]
@@ -80,7 +80,7 @@ PrimeTTS v3 supports zero-shot speaker adaptation without fine-tuning:
 
 1. **One-time speaker enrollment**: A **3–5 s** reference clip is encoded with `kyutai/mimi` + the `512 → 32` `LinearVAEBottleneck` (up to **62 frames @ 12.5 Hz**) and prefilled through the acoustic backbone to produce a compact, reusable **`.pvoice` KV-cache speaker prefix**.
 2. **Low-overhead edge synthesis**: At inference time on edge CPUs, the `.pvoice` prefix is simply prepended to the backbone's KV cache for each streamed clause — avoiding repeated reference encoding and keeping time-to-first-audio flat across long paragraphs.
-3. **Speaker fidelity & status**: Phase 1A (`zhtw_v2`) copy-synthesis already verified high WavLM speaker similarity across all splits (**0.978** `eval_en`, **0.976** `eval_aishell3` Mandarin, **0.959** `eval_zhtw`). End-to-end zero-shot voice cloning is currently training in **Phase 2**.
+3. **Speaker fidelity & status**: Verified end-to-end on unseen speakers in **Phase 2** (`PrimeCALM-16k` + `PrimeDec-16k` ONNX) with WavLM speaker similarity **0.930** (`eval_en`), **0.921** (`eval_aishell3` Mandarin), **0.847** (`eval_zhtw`), and **0.863** (bilingual `eval_v3_60`), alongside Phase 1A (`zhtw_v2`) copy-synthesis similarity of **0.978 / 0.976 / 0.959**.
 
 ## Roadmap & Status
 
@@ -89,7 +89,8 @@ PrimeTTS v3 supports zero-shot speaker adaptation without fine-tuning:
 | **Phase 0** | `PrimeCALM-16k` untrained speed skeleton & edge CPU benchmark | **PASS (GO)** | [`v3_phase0/PHASE0_BENCHMARK_REPORT.md`](v3_phase0/PHASE0_BENCHMARK_REPORT.md) |
 | **Phase 1A** | `PrimeDec-16k` causal 16 kHz decoder (`kyutai/mimi` + `512→32` VAE) | **PASS (`zhtw_v2`)** | [`v3/codec/PHASE1A_REPORT.md`](v3/codec/PHASE1A_REPORT.md) |
 | **Phase 1B** | `prime-g2p-tw` bilingual `zh-TW` + English G2P frontend | **PASS** | [`v3/g2p/PHASE1B_REPORT.md`](v3/g2p/PHASE1B_REPORT.md) |
-| **Phase 2** | `PrimeCALM-16k` acoustic model + LSD head training | **In Progress** | — |
+| **Phase 2** | `PrimeCALM-16k` acoustic model + LSD flow-map head (`26.14M`) | **PASS** | [`v3/acoustic/PHASE2_REPORT.md`](v3/acoustic/PHASE2_REPORT.md) |
+| **Phase 3** | Production streaming runtime (Python + C, `.pvoice`, CLI/HTTP) | **In Progress** | — |
 
 ---
 
@@ -139,6 +140,27 @@ Pure `numpy` + `onnxruntime` frontend (`PolyNet` 1.60M + `OOVNet` 0.45M; **8.23 
 
 Full evaluation breakdown and edge latency tables: [`v3/g2p/PHASE1B_REPORT.md`](v3/g2p/PHASE1B_REPORT.md).
 
+### Phase 2 — Acoustic Model & LSD Flow-Map Head (`PrimeCALM-16k`, 26.14M params)
+
+End-to-end unseen-speaker ONNX TTS (`phone_enc.onnx` + `backbone[.int8].onnx` + `lsd.onnx` + `primedec_16k.onnx`) with zero-shot `.pvoice` prompts (`PV ≤ 62` frames). **100.0% EOS completion** across all 2,640 evaluated utterances and **zero quality loss** under INT8 dynamic quantization (**~52 MB** total end-to-end INT8 bundle: `2.22 MB` G2P + `35.87 MB` acoustic + `14 MB` `PrimeDec-16k`):
+
+| Evaluation Split (Unseen Speakers) | CER (FP32 / INT8, 1–2 step LSD) | WavLM Spk Cos | UTMOS | EOS Rate |
+|---|---:|---:|---:|---:|
+| `eval_en` (200 LibriTTS-R `test.clean`, 37 spk) | **0.0129–0.0141** | **0.929–0.930** | **3.691–3.744** | **100.0%** |
+| `eval_aishell3` (200 studio Mandarin, 41 spk) | **0.1141–0.1188** | **0.919–0.921** | **2.177–2.197** | **100.0%** |
+| `eval_zhtw` (200 Common Voice zh-TW, 85 spk) | **0.1074–0.1150** | **0.839–0.847** | **2.618–2.654** | **100.0%** |
+| `eval_v3_60` (60 bilingual zh-TW + EN + entities) | **0.0888–0.0942** | **0.855–0.863** | **3.063–3.102** | **100.0%** |
+
+**Real-model S905X5 C runner INT8 streaming** (`v3_phase0/runner.c`, ONNX Runtime C API 1.20.1, `emit=1` 80 ms frame, clause-chunked, 10 s utterance):
+
+| Config (Amlogic S905X5, 4× A510) | TTFA | RTF | Underrun | Peak RSS |
+|---|---:|---:|---:|---:|
+| **4T INT8 (1-step / 2-step LSD)** | **34.7 / 37.5 ms** | **0.1575 / 0.1862** (5.4–6.3× RT) | **0.0 ms** | **105.2 / 96.9 MB** |
+| **2T INT8 (1-step / 2-step LSD)** | **43.0 / 42.8 ms** | **0.1727 / 0.1852** (5.4–5.8× RT) | **0.0 ms** | **101.9 / 95.7 MB** |
+| **1T INT8 (1-step LSD)** | **58.3 ms** | **0.1900** (5.3× RT) | **0.0 ms** | **103.0 MB** |
+
+Full training protocol, alignment design, FP32/INT8 tables, and streaming logs: [`v3/acoustic/PHASE2_REPORT.md`](v3/acoustic/PHASE2_REPORT.md).
+
 ---
 
 ## Repository Structure
@@ -155,6 +177,7 @@ v3/                         # PrimeTTS v3 source code, eval sets, and reports
 ├── README.md               # v3 directory guide
 ├── codec/                  # Phase 1A: PrimeDec-16k, LinearVAEBottleneck, Mimi wrapper, train/eval/export
 ├── g2p/                    # Phase 1B: prime-g2p-tw frontend, data builders, training, tests, benchmarks
+├── acoustic/               # Phase 2: PrimeCALM-16k backbone + LSD head, CTC aligner, train/eval/export
 └── eval/                   # Frozen G2P evaluation sets (eval_v3_60, tw_polyphones_300, tw_confirm_120, eval_big)
 
 v3_phase0/                  # Phase 0 untrained speed skeleton & edge benchmarks
@@ -179,6 +202,7 @@ python3 -m unittest discover -s v3/g2p/tests -v
 - **Phase 0 speed skeleton**: see [`v3_phase0/README.md`](v3_phase0/README.md) to build the C runner (`runner.c`), generate exact-shape ONNX graphs (`gen_models.py`), and reproduce edge benchmarks.
 - **Phase 1A codec (`PrimeDec-16k`)**: see [`v3/codec/primedec.py`](v3/codec/primedec.py), [`v3/codec/train.py`](v3/codec/train.py), [`v3/codec/export_onnx.py`](v3/codec/export_onnx.py), and [`v3/codec/PHASE1A_REPORT.md`](v3/codec/PHASE1A_REPORT.md).
 - **Phase 1B G2P (`prime-g2p-tw`)**: see [`v3/g2p/frontend.py`](v3/g2p/frontend.py), [`v3/g2p/models.py`](v3/g2p/models.py), [`v3/g2p/DATA_PROVENANCE.md`](v3/g2p/DATA_PROVENANCE.md), and [`v3/g2p/PHASE1B_REPORT.md`](v3/g2p/PHASE1B_REPORT.md).
+- **Phase 2 acoustic model (`PrimeCALM-16k`)**: see [`v3/acoustic/model.py`](v3/acoustic/model.py), [`v3/acoustic/train.py`](v3/acoustic/train.py), [`v3/acoustic/export_onnx.py`](v3/acoustic/export_onnx.py), [`v3/acoustic/infer.py`](v3/acoustic/infer.py), and [`v3/acoustic/PHASE2_REPORT.md`](v3/acoustic/PHASE2_REPORT.md).
 
 ## Licensing & Attribution
 
