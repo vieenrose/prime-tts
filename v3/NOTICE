@@ -2,10 +2,7 @@ PrimeTTS v3
 Copyright 2026 PrimeTTS Contributors
 
 This product includes software developed as part of PrimeTTS v3, licensed
-under the Apache License, Version 2.0 (see v3/LICENSE).
-
-PrimeTTS v2.1 components outside v3/ and v3_phase0/ remain governed by the
-repository root LICENSE (Prime Open-Source License 1.0).
+under the Apache License, Version 2.0 (see LICENSE / v3/LICENSE).
 
 ===========================================================================
 Third-Party Attributions

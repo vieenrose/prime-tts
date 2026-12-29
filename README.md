@@ -2,7 +2,7 @@
 
 **PrimeTTS v3** is a lightweight, **Apache-2.0** causal streaming Text-to-Speech (TTS) architecture for bilingual **Taiwan Mandarin (`zh-TW`) + English** synthesis at **16 kHz**, designed to run in real time on edge ARM CPUs (**Jetson Nano**, **Amlogic S905X5**, and **DGX Spark**).
 
-> Looking for the legacy **PrimeTTS v2.1** Jetson Nano C/CUDA runtime? See the [`custom-runtime`](https://github.com/vieenrose/prime-tts/tree/custom-runtime) branch.
+> Looking for PrimeTTS v2.1 (POSL 1.0)? It lives on the [`custom-runtime`](https://github.com/vieenrose/prime-tts/tree/custom-runtime) branch.
 
 ## Design Targets
 
@@ -15,29 +15,52 @@
 
 `PrimeCALM-16k` (~31.7M total parameters in the `primary` configuration) separates text-to-phoneme conversion, autoregressive continuous latent generation, and causal streaming waveform decoding:
 
-```text
-Raw text (zh-TW + English)
-  │
-  ▼
-┌─────────────────────────────────────────────────────────────────┐
-│  prime-g2p-tw   (Apache-2.0, 2.04M params, FP32 / INT8 ONNX)    │
-│  Text norm + PolyNet (1.60M) + OOVNet (0.45M) + CMUdict         │
-└───────────────────────────────┬─────────────────────────────────┘
-                                │ phone IDs (Bopomofo + ARPAbet)
-                                ▼
-┌─────────────────────────────────────────────────────────────────┐
-│  Acoustic Backbone + LSD Head   (Phase 2 — planned)             │
-│  Causal AR transformer + monotonic pointer + 1–2 step LSD head  │
-│  12.5 Hz continuous 32-d latent stream (80 ms / frame)          │
-└───────────────────────────────┬─────────────────────────────────┘
-                                │ 32-d continuous latents (12.5 Hz)
-                                │ (target latents from frozen kyutai/mimi
-                                │  512-d encoder -> 512->32 LinearVAE)
-                                ▼
-┌─────────────────────────────────────────────────────────────────┐
-│  PrimeDec-16k   (Apache-2.0, 3.46M params, stateful ONNX)       │
-│  Causal streaming decoder (12 states) -> 16 kHz PCM waveform    │
-└─────────────────────────────────────────────────────────────────┘
+```mermaid
+flowchart LR
+    T(["Raw Text\n(zh-TW + English)"])
+
+    subgraph FE["Phase 1B: prime-g2p-tw (2.04M, Apache-2.0)"]
+        direction TB
+        N["Text Normalization\n& Sandhi Rules"]
+        P["PolyNet (1.60M)\nzh-TW Bopomofo"]
+        O["OOVNet (0.45M)\n+ CMUdict ARPAbet"]
+        N --> P
+        N --> O
+    end
+
+    subgraph AM["Phase 2: Acoustic Model (Planned)"]
+        direction TB
+        AR["Causal AR Backbone\n+ Monotonic Pointer"]
+        LSD["1-2 Step LSD Head\n12.5 Hz (32-d latent)"]
+        AR --> LSD
+    end
+
+    subgraph DEC["Phase 1A: Causal Audio Codec (Apache-2.0)"]
+        direction TB
+        D["PrimeDec-16k (3.46M)\nStateful ONNX (12 states)"]
+        M["Training Target:\nFrozen kyutai/mimi (CC-BY-4.0)\n512-d -> LinearVAE (32-d)"]
+        M -. "train-time latents" .-> D
+    end
+
+    A(["16 kHz PCM Stream\n(80 ms / frame)"])
+
+    T --> N
+    P --> AR
+    O --> AR
+    LSD -->|"32-d @ 12.5 Hz"| D
+    D --> A
+
+    classDef io fill:#1f2937,stroke:#60a5fa,color:#f9fafb,stroke-width:2px
+    classDef g2p fill:#0f766e,stroke:#2dd4bf,color:#f0fdfa,stroke-width:1.5px
+    classDef acoustic fill:#4338ca,stroke:#818cf8,color:#eef2ff,stroke-width:1.5px
+    classDef codec fill:#b45309,stroke:#fbbf24,color:#fffbeb,stroke-width:1.5px
+    classDef train fill:#374151,stroke:#9ca3af,color:#e5e7eb,stroke-dasharray: 5 5
+
+    class T,A io
+    class N,P,O g2p
+    class AR,LSD acoustic
+    class D codec
+    class M train
 ```
 
 ## Roadmap & Status
@@ -100,26 +123,25 @@ Full evaluation breakdown and edge latency tables: [`v3/g2p/PHASE1B_REPORT.md`](
 
 ## Repository Structure
 
-This branch (`v3`) is based on `custom-runtime` and adds all PrimeTTS v3 components under `v3/` and `v3_phase0/`, keeping legacy v2.1 files untouched:
-
 ```text
-v3/                         # PrimeTTS v3 (Apache-2.0)
+LICENSE                     # Apache License 2.0
+NOTICE                      # Copyright & third-party attributions (incl. kyutai/mimi CC-BY-4.0)
+README.md                   # Project overview, architecture, and benchmarks
+
+v3/                         # PrimeTTS v3 source code, eval sets, and reports
 ├── LICENSE                 # Apache License 2.0
-├── NOTICE                  # Copyright & third-party attributions (incl. kyutai/mimi CC-BY-4.0)
+├── NOTICE                  # Third-party attributions
 ├── THIRD_PARTY_NOTICES.md  # Pretrained model & evaluation tool notices
 ├── README.md               # v3 directory guide
 ├── codec/                  # Phase 1A: PrimeDec-16k, LinearVAEBottleneck, Mimi wrapper, train/eval/export
 ├── g2p/                    # Phase 1B: prime-g2p-tw frontend, data builders, training, tests, benchmarks
 └── eval/                   # Frozen G2P evaluation sets (eval_v3_60, tw_polyphones_300, tw_confirm_120, eval_big)
 
-v3_phase0/                  # Phase 0 untrained speed skeleton (Apache-2.0)
+v3_phase0/                  # Phase 0 untrained speed skeleton & edge benchmarks
 ├── PHASE0_BENCHMARK_REPORT.md
 ├── runner.c                # C streaming benchmark runner (ONNX Runtime C API)
 ├── gen_models.py           # Exact-shape ONNX graph builder
 └── results/                # Raw JSONL benchmark logs (Nano, S905X5, Spark)
-
-# Legacy PrimeTTS v2.1 (POSL 1.0, inherited from custom-runtime)
-runtime/, server/, demo/, tools/, tests/, docs/, LICENSE
 ```
 
 ## Quickstart
@@ -140,8 +162,8 @@ python3 -m unittest discover -s v3/g2p/tests -v
 
 ## Licensing & Attribution
 
-- **PrimeTTS v3 (`v3/` and `v3_phase0/`)**: Licensed under the **Apache License, Version 2.0** — see [`v3/LICENSE`](v3/LICENSE).
-- **Third-Party Attributions**: See [`v3/NOTICE`](v3/NOTICE), [`v3/THIRD_PARTY_NOTICES.md`](v3/THIRD_PARTY_NOTICES.md), and [`v3/g2p/THIRD_PARTY_NOTICES.md`](v3/g2p/THIRD_PARTY_NOTICES.md).
+- **PrimeTTS v3**: Licensed under the **Apache License, Version 2.0** — see [`LICENSE`](LICENSE) (and [`v3/LICENSE`](v3/LICENSE)).
+- **Third-Party Attributions**: See [`NOTICE`](NOTICE), [`v3/THIRD_PARTY_NOTICES.md`](v3/THIRD_PARTY_NOTICES.md), and [`v3/g2p/THIRD_PARTY_NOTICES.md`](v3/g2p/THIRD_PARTY_NOTICES.md).
   - **`kyutai/mimi`** ([Hugging Face](https://huggingface.co/kyutai/mimi)): Licensed under **CC-BY-4.0** by Kyutai (Défossez et al., *Moshi: a speech-text foundation model for real-time dialogue*, 2024). Used strictly as a frozen 12.5 Hz training encoder and copy-synthesis reference ceiling.
   - **`prime-g2p-tw` bundled data**: CMU Pronouncing Dictionary (BSD-2-Clause), OpenCC character mappings (Apache-2.0), and Unicode Unihan readings (Unicode License v3).
-- **Legacy PrimeTTS v2.1 files** (outside `v3/` and `v3_phase0/`, and on the `custom-runtime` branch): Governed by the **Prime Open-Source License (POSL) 1.0** — see [`LICENSE`](LICENSE).
+- PrimeTTS v2.1 lives on the [`custom-runtime`](https://github.com/vieenrose/prime-tts/tree/custom-runtime) branch under POSL 1.0.

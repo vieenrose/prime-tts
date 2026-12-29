@@ -1,10 +1,27 @@
-model/
-.venv/
-.venv-fe/
-gemini-live-credential.txt
-*.npy
-*.wav
-*.ptk
-build/
+# Python
 __pycache__/
-G2PWModel/
+*.py[cod]
+.venv/
+venv/
+
+# Build & local artifacts
+build/
+*.o
+*.so
+*.a
+
+# Model weights, checkpoints & audio outputs
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.onnx
+*.onnx.data
+*.npy
+*.npz
+*.wav
+*.flac
+*.mp3
+*.pvoice
+runs/
+checkpoints/
