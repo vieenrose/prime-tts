@@ -2,7 +2,7 @@
 
 This directory contains the **Prime Open-Source License (POSL) v1.0** source code, evaluation sets, and reports for **PrimeTTS v3 (`PrimeCALM-16k`)**.
 
-For the full project overview, architecture diagram, roadmap, and verified benchmark tables across Phases 0, 1A, and 1B, see the repository root [`README.md`](../README.md).
+For the full project overview, architecture diagram, zero-shot voice cloning (`.pvoice`) workflow, roadmap, and verified benchmark tables across Phases 0, 1A, and 1B, see the repository root [`README.md`](../README.md).
 
 ## Contents
 

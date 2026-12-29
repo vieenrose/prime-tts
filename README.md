@@ -1,11 +1,12 @@
 # PrimeTTS v3 (`PrimeCALM-16k`)
 
-**PrimeTTS v3** is a lightweight, causal streaming Text-to-Speech (TTS) architecture for bilingual **Taiwan Mandarin (`zh-TW`) + English** synthesis at **16 kHz**, designed to run in real time on edge ARM CPUs (**Jetson Nano**, **Amlogic S905X5**, and **DGX Spark**), licensed under the **Prime Open-Source License (POSL) v1.0**.
+**PrimeTTS v3** is a lightweight, causal streaming Text-to-Speech (TTS) architecture with **zero-shot voice cloning** for bilingual **Taiwan Mandarin (`zh-TW`) + English** synthesis at **16 kHz**, designed to run in real time on edge ARM CPUs (**Jetson Nano**, **Amlogic S905X5**, and **DGX Spark**), licensed under the **Prime Open-Source License (POSL) v1.0**.
 
-> Looking for PrimeTTS v2.1 (POSL 1.0)? It lives on the [`custom-runtime`](https://github.com/vieenrose/prime-tts/tree/custom-runtime) branch.
+> Looking for PrimeTTS v2.1 (POSL v1.0)? It lives on the [`custom-runtime`](https://github.com/vieenrose/prime-tts/tree/custom-runtime) branch.
 
 ## Design Targets
 
+- **Zero-shot voice cloning (`.pvoice`)**: clone any target speaker from **3–5 s of reference audio**, encoded once into a reusable `.pvoice` KV-cache speaker prefix (up to **62 frames @ 12.5 Hz**) and prepended to each clause with near-zero per-utterance overhead on edge CPUs.
 - **16 kHz causal streaming** at a **12.5 Hz** latent frame rate (80 ms per frame) with low time-to-first-audio (TTFA) and < 180 MB peak RSS.
 - **Edge CPU-first**: runs via ONNX Runtime (`numpy` + `onnxruntime` or C API) with no PyTorch, `transformers`, `g2pW`, or `espeak-ng` at inference time.
 - **Bilingual `zh-TW` + English**: Taiwan-standard Bopomofo polyphone disambiguation, mixed-language text normalization, and English out-of-vocabulary G2P in a < 2.2M-parameter frontend.
@@ -18,6 +19,7 @@
 ```mermaid
 flowchart LR
     T(["Raw Text\n(zh-TW + English)"])
+    V(["Reference Audio\n(3-5 s speaker prompt)"])
 
     subgraph FE["Phase 1B: prime-g2p-tw (2.04M, POSL v1.0)"]
         direction TB
@@ -26,6 +28,11 @@ flowchart LR
         O["OOVNet (0.45M)\n+ CMUdict ARPAbet"]
         N --> P
         N --> O
+    end
+
+    subgraph VC["Zero-Shot Voice Cloning"]
+        direction TB
+        PV["Enroll Once -> .pvoice\nKV-Cache Prefix (<= 62 frames)"]
     end
 
     subgraph AM["Phase 2: Acoustic Model (In Progress)"]
@@ -45,23 +52,35 @@ flowchart LR
     A(["16 kHz PCM Stream\n(80 ms / frame)"])
 
     T --> N
+    V --> PV
     P --> AR
     O --> AR
+    PV -->|"reusable KV prefix"| AR
     LSD -->|"32-d @ 12.5 Hz"| D
     D --> A
 
     classDef io fill:#1f2937,stroke:#60a5fa,color:#f9fafb,stroke-width:2px
     classDef g2p fill:#0f766e,stroke:#2dd4bf,color:#f0fdfa,stroke-width:1.5px
+    classDef voice fill:#9d174d,stroke:#f472b6,color:#fdf2f8,stroke-width:1.5px
     classDef acoustic fill:#4338ca,stroke:#818cf8,color:#eef2ff,stroke-width:1.5px
     classDef codec fill:#b45309,stroke:#fbbf24,color:#fffbeb,stroke-width:1.5px
     classDef train fill:#374151,stroke:#9ca3af,color:#e5e7eb,stroke-dasharray: 5 5
 
-    class T,A io
+    class T,V,A io
     class N,P,O g2p
+    class PV voice
     class AR,LSD acoustic
     class D codec
     class M train
 ```
+
+## Zero-Shot Voice Cloning (`.pvoice`)
+
+PrimeTTS v3 supports zero-shot speaker adaptation without fine-tuning:
+
+1. **One-time speaker enrollment**: A **3–5 s** reference clip is encoded with `kyutai/mimi` + the `512 → 32` `LinearVAEBottleneck` (up to **62 frames @ 12.5 Hz**) and prefilled through the acoustic backbone to produce a compact, reusable **`.pvoice` KV-cache speaker prefix**.
+2. **Low-overhead edge synthesis**: At inference time on edge CPUs, the `.pvoice` prefix is simply prepended to the backbone's KV cache for each streamed clause — avoiding repeated reference encoding and keeping time-to-first-audio flat across long paragraphs.
+3. **Speaker fidelity & status**: Phase 1A (`zhtw_v2`) copy-synthesis already verified high WavLM speaker similarity across all splits (**0.978** `eval_en`, **0.976** `eval_aishell3` Mandarin, **0.959** `eval_zhtw`). End-to-end zero-shot voice cloning is currently training in **Phase 2**.
 
 ## Roadmap & Status
 
