@@ -1,0 +1,652 @@
+{
+ "version": "v3",
+ "symbols": [
+  "_blank",
+  "_pad",
+  "UNK",
+  "SP",
+  "ㄅ",
+  "ㄆ",
+  "ㄇ",
+  "ㄈ",
+  "ㄉ",
+  "ㄊ",
+  "ㄋ",
+  "ㄌ",
+  "ㄍ",
+  "ㄎ",
+  "ㄏ",
+  "ㄐ",
+  "ㄑ",
+  "ㄒ",
+  "ㄓ",
+  "ㄔ",
+  "ㄕ",
+  "ㄖ",
+  "ㄗ",
+  "ㄘ",
+  "ㄙ",
+  "ㄚ",
+  "ㄛ",
+  "ㄜ",
+  "ㄝ",
+  "ㄞ",
+  "ㄟ",
+  "ㄠ",
+  "ㄡ",
+  "ㄢ",
+  "ㄣ",
+  "ㄤ",
+  "ㄥ",
+  "ㄦ",
+  "ㄧ",
+  "ㄨ",
+  "ㄩ",
+  "AA",
+  "AE",
+  "AH",
+  "AO",
+  "AW",
+  "AY",
+  "B",
+  "CH",
+  "D",
+  "DH",
+  "EH",
+  "ER",
+  "EY",
+  "F",
+  "G",
+  "HH",
+  "IH",
+  "IY",
+  "JH",
+  "K",
+  "L",
+  "M",
+  "N",
+  "NG",
+  "OW",
+  "OY",
+  "P",
+  "R",
+  "S",
+  "SH",
+  "T",
+  "TH",
+  "UH",
+  "UW",
+  "V",
+  "W",
+  "Y",
+  "Z",
+  "ZH",
+  ",",
+  ".",
+  "?",
+  "!",
+  "…",
+  "-",
+  "'",
+  "ㄭ"
+ ],
+ "sym2id": {
+  "_blank": 0,
+  "_pad": 1,
+  "UNK": 2,
+  "SP": 3,
+  "ㄅ": 4,
+  "ㄆ": 5,
+  "ㄇ": 6,
+  "ㄈ": 7,
+  "ㄉ": 8,
+  "ㄊ": 9,
+  "ㄋ": 10,
+  "ㄌ": 11,
+  "ㄍ": 12,
+  "ㄎ": 13,
+  "ㄏ": 14,
+  "ㄐ": 15,
+  "ㄑ": 16,
+  "ㄒ": 17,
+  "ㄓ": 18,
+  "ㄔ": 19,
+  "ㄕ": 20,
+  "ㄖ": 21,
+  "ㄗ": 22,
+  "ㄘ": 23,
+  "ㄙ": 24,
+  "ㄚ": 25,
+  "ㄛ": 26,
+  "ㄜ": 27,
+  "ㄝ": 28,
+  "ㄞ": 29,
+  "ㄟ": 30,
+  "ㄠ": 31,
+  "ㄡ": 32,
+  "ㄢ": 33,
+  "ㄣ": 34,
+  "ㄤ": 35,
+  "ㄥ": 36,
+  "ㄦ": 37,
+  "ㄧ": 38,
+  "ㄨ": 39,
+  "ㄩ": 40,
+  "AA": 41,
+  "AE": 42,
+  "AH": 43,
+  "AO": 44,
+  "AW": 45,
+  "AY": 46,
+  "B": 47,
+  "CH": 48,
+  "D": 49,
+  "DH": 50,
+  "EH": 51,
+  "ER": 52,
+  "EY": 53,
+  "F": 54,
+  "G": 55,
+  "HH": 56,
+  "IH": 57,
+  "IY": 58,
+  "JH": 59,
+  "K": 60,
+  "L": 61,
+  "M": 62,
+  "N": 63,
+  "NG": 64,
+  "OW": 65,
+  "OY": 66,
+  "P": 67,
+  "R": 68,
+  "S": 69,
+  "SH": 70,
+  "T": 71,
+  "TH": 72,
+  "UH": 73,
+  "UW": 74,
+  "V": 75,
+  "W": 76,
+  "Y": 77,
+  "Z": 78,
+  "ZH": 79,
+  ",": 80,
+  ".": 81,
+  "?": 82,
+  "!": 83,
+  "…": 84,
+  "-": 85,
+  "'": 86,
+  "ㄭ": 87
+ },
+ "n_symbols": 88,
+ "phones": [
+  {
+   "phone_id": 0,
+   "symbol": "_blank",
+   "lang": "punct"
+  },
+  {
+   "phone_id": 1,
+   "symbol": "_pad",
+   "lang": "punct"
+  },
+  {
+   "phone_id": 2,
+   "symbol": "UNK",
+   "lang": "punct"
+  },
+  {
+   "phone_id": 3,
+   "symbol": "SP",
+   "lang": "punct"
+  },
+  {
+   "phone_id": 4,
+   "symbol": "ㄅ",
+   "lang": "zh"
+  },
+  {
+   "phone_id": 5,
+   "symbol": "ㄆ",
+   "lang": "zh"
+  },
+  {
+   "phone_id": 6,
+   "symbol": "ㄇ",
+   "lang": "zh"
+  },
+  {
+   "phone_id": 7,
+   "symbol": "ㄈ",
+   "lang": "zh"
+  },
+  {
+   "phone_id": 8,
+   "symbol": "ㄉ",
+   "lang": "zh"
+  },
+  {
+   "phone_id": 9,
+   "symbol": "ㄊ",
+   "lang": "zh"
+  },
+  {
+   "phone_id": 10,
+   "symbol": "ㄋ",
+   "lang": "zh"
+  },
+  {
+   "phone_id": 11,
+   "symbol": "ㄌ",
+   "lang": "zh"
+  },
+  {
+   "phone_id": 12,
+   "symbol": "ㄍ",
+   "lang": "zh"
+  },
+  {
+   "phone_id": 13,
+   "symbol": "ㄎ",
+   "lang": "zh"
+  },
+  {
+   "phone_id": 14,
+   "symbol": "ㄏ",
+   "lang": "zh"
+  },
+  {
+   "phone_id": 15,
+   "symbol": "ㄐ",
+   "lang": "zh"
+  },
+  {
+   "phone_id": 16,
+   "symbol": "ㄑ",
+   "lang": "zh"
+  },
+  {
+   "phone_id": 17,
+   "symbol": "ㄒ",
+   "lang": "zh"
+  },
+  {
+   "phone_id": 18,
+   "symbol": "ㄓ",
+   "lang": "zh"
+  },
+  {
+   "phone_id": 19,
+   "symbol": "ㄔ",
+   "lang": "zh"
+  },
+  {
+   "phone_id": 20,
+   "symbol": "ㄕ",
+   "lang": "zh"
+  },
+  {
+   "phone_id": 21,
+   "symbol": "ㄖ",
+   "lang": "zh"
+  },
+  {
+   "phone_id": 22,
+   "symbol": "ㄗ",
+   "lang": "zh"
+  },
+  {
+   "phone_id": 23,
+   "symbol": "ㄘ",
+   "lang": "zh"
+  },
+  {
+   "phone_id": 24,
+   "symbol": "ㄙ",
+   "lang": "zh"
+  },
+  {
+   "phone_id": 25,
+   "symbol": "ㄚ",
+   "lang": "zh"
+  },
+  {
+   "phone_id": 26,
+   "symbol": "ㄛ",
+   "lang": "zh"
+  },
+  {
+   "phone_id": 27,
+   "symbol": "ㄜ",
+   "lang": "zh"
+  },
+  {
+   "phone_id": 28,
+   "symbol": "ㄝ",
+   "lang": "zh"
+  },
+  {
+   "phone_id": 29,
+   "symbol": "ㄞ",
+   "lang": "zh"
+  },
+  {
+   "phone_id": 30,
+   "symbol": "ㄟ",
+   "lang": "zh"
+  },
+  {
+   "phone_id": 31,
+   "symbol": "ㄠ",
+   "lang": "zh"
+  },
+  {
+   "phone_id": 32,
+   "symbol": "ㄡ",
+   "lang": "zh"
+  },
+  {
+   "phone_id": 33,
+   "symbol": "ㄢ",
+   "lang": "zh"
+  },
+  {
+   "phone_id": 34,
+   "symbol": "ㄣ",
+   "lang": "zh"
+  },
+  {
+   "phone_id": 35,
+   "symbol": "ㄤ",
+   "lang": "zh"
+  },
+  {
+   "phone_id": 36,
+   "symbol": "ㄥ",
+   "lang": "zh"
+  },
+  {
+   "phone_id": 37,
+   "symbol": "ㄦ",
+   "lang": "zh"
+  },
+  {
+   "phone_id": 38,
+   "symbol": "ㄧ",
+   "lang": "zh"
+  },
+  {
+   "phone_id": 39,
+   "symbol": "ㄨ",
+   "lang": "zh"
+  },
+  {
+   "phone_id": 40,
+   "symbol": "ㄩ",
+   "lang": "zh"
+  },
+  {
+   "phone_id": 41,
+   "symbol": "AA",
+   "lang": "en"
+  },
+  {
+   "phone_id": 42,
+   "symbol": "AE",
+   "lang": "en"
+  },
+  {
+   "phone_id": 43,
+   "symbol": "AH",
+   "lang": "en"
+  },
+  {
+   "phone_id": 44,
+   "symbol": "AO",
+   "lang": "en"
+  },
+  {
+   "phone_id": 45,
+   "symbol": "AW",
+   "lang": "en"
+  },
+  {
+   "phone_id": 46,
+   "symbol": "AY",
+   "lang": "en"
+  },
+  {
+   "phone_id": 47,
+   "symbol": "B",
+   "lang": "en"
+  },
+  {
+   "phone_id": 48,
+   "symbol": "CH",
+   "lang": "en"
+  },
+  {
+   "phone_id": 49,
+   "symbol": "D",
+   "lang": "en"
+  },
+  {
+   "phone_id": 50,
+   "symbol": "DH",
+   "lang": "en"
+  },
+  {
+   "phone_id": 51,
+   "symbol": "EH",
+   "lang": "en"
+  },
+  {
+   "phone_id": 52,
+   "symbol": "ER",
+   "lang": "en"
+  },
+  {
+   "phone_id": 53,
+   "symbol": "EY",
+   "lang": "en"
+  },
+  {
+   "phone_id": 54,
+   "symbol": "F",
+   "lang": "en"
+  },
+  {
+   "phone_id": 55,
+   "symbol": "G",
+   "lang": "en"
+  },
+  {
+   "phone_id": 56,
+   "symbol": "HH",
+   "lang": "en"
+  },
+  {
+   "phone_id": 57,
+   "symbol": "IH",
+   "lang": "en"
+  },
+  {
+   "phone_id": 58,
+   "symbol": "IY",
+   "lang": "en"
+  },
+  {
+   "phone_id": 59,
+   "symbol": "JH",
+   "lang": "en"
+  },
+  {
+   "phone_id": 60,
+   "symbol": "K",
+   "lang": "en"
+  },
+  {
+   "phone_id": 61,
+   "symbol": "L",
+   "lang": "en"
+  },
+  {
+   "phone_id": 62,
+   "symbol": "M",
+   "lang": "en"
+  },
+  {
+   "phone_id": 63,
+   "symbol": "N",
+   "lang": "en"
+  },
+  {
+   "phone_id": 64,
+   "symbol": "NG",
+   "lang": "en"
+  },
+  {
+   "phone_id": 65,
+   "symbol": "OW",
+   "lang": "en"
+  },
+  {
+   "phone_id": 66,
+   "symbol": "OY",
+   "lang": "en"
+  },
+  {
+   "phone_id": 67,
+   "symbol": "P",
+   "lang": "en"
+  },
+  {
+   "phone_id": 68,
+   "symbol": "R",
+   "lang": "en"
+  },
+  {
+   "phone_id": 69,
+   "symbol": "S",
+   "lang": "en"
+  },
+  {
+   "phone_id": 70,
+   "symbol": "SH",
+   "lang": "en"
+  },
+  {
+   "phone_id": 71,
+   "symbol": "T",
+   "lang": "en"
+  },
+  {
+   "phone_id": 72,
+   "symbol": "TH",
+   "lang": "en"
+  },
+  {
+   "phone_id": 73,
+   "symbol": "UH",
+   "lang": "en"
+  },
+  {
+   "phone_id": 74,
+   "symbol": "UW",
+   "lang": "en"
+  },
+  {
+   "phone_id": 75,
+   "symbol": "V",
+   "lang": "en"
+  },
+  {
+   "phone_id": 76,
+   "symbol": "W",
+   "lang": "en"
+  },
+  {
+   "phone_id": 77,
+   "symbol": "Y",
+   "lang": "en"
+  },
+  {
+   "phone_id": 78,
+   "symbol": "Z",
+   "lang": "en"
+  },
+  {
+   "phone_id": 79,
+   "symbol": "ZH",
+   "lang": "en"
+  },
+  {
+   "phone_id": 80,
+   "symbol": ",",
+   "lang": "punct"
+  },
+  {
+   "phone_id": 81,
+   "symbol": ".",
+   "lang": "punct"
+  },
+  {
+   "phone_id": 82,
+   "symbol": "?",
+   "lang": "punct"
+  },
+  {
+   "phone_id": 83,
+   "symbol": "!",
+   "lang": "punct"
+  },
+  {
+   "phone_id": 84,
+   "symbol": "…",
+   "lang": "punct"
+  },
+  {
+   "phone_id": 85,
+   "symbol": "-",
+   "lang": "punct"
+  },
+  {
+   "phone_id": 86,
+   "symbol": "'",
+   "lang": "punct"
+  },
+  {
+   "phone_id": 87,
+   "symbol": "ㄭ",
+   "lang": "zh"
+  }
+ ],
+ "tone_id": {
+  "none": 0,
+  "zh": [
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "en_stress": [
+   0,
+   1,
+   2
+  ]
+ },
+ "lang_id": {
+  "zh": 0,
+  "en": 1,
+  "punct": 2
+ },
+ "dialect_id": {
+  "zh-TW": 0,
+  "zh-CN": 1,
+  "en": 2
+ },
+ "max_tone": 5
+}

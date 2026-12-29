@@ -1,0 +1,61 @@
+# category<TAB>text. Frozen Phase 2-4 prompts.
+zh	欸，你今天晚餐想吃什麼？要不要一起去夜市走走。
+zh	真的假的，我都不知道他已經搬走了耶。
+zh	好啦好啦，等我把這封信寫完就陪你去。
+zh	不好意思讓您久等了，請問需要什麼服務呢？
+zh	中央氣象署表示，明天起東北季風增強，北部氣溫明顯下降。
+zh	根據最新統計，今年上半年的觀光人次比去年成長兩成。
+zh	市政府宣布，捷運新路段預計明年底正式通車。
+zh	您的包裹已經送達管理室，麻煩您有空的時候去領取。
+zh	很抱歉造成您的困擾，我們會立刻為您查詢訂單狀態。
+zh	阿嬤說天氣變涼了，叫我們出門要多穿一件外套。
+zh	這個週末我打算在家睡到自然醒，什麼事都不做。
+zh	垃圾車的音樂一響，整條巷子的人都跑出來了。
+zh	他們公司的企業文化很開放，大家有話直說。
+zh	老師，這一題我看了半天還是看不懂，可以再講一次嗎？
+zh	下個星期三是我媽媽的生日，你幫我想想要送什麼。
+zh	颱風快來了，記得把陽台上的花盆收進屋裡。
+zh	這家店的滷肉飯很香，難怪每天都排這麼長的隊。
+zh	感謝您的來電，本次通話將會錄音以確保服務品質。
+zh	你慢慢說沒關係，我們有的是時間。
+zh	醫生提醒民眾，流感高峰期間要勤洗手、多喝水。
+mix	等一下的 meeting 可以改到三點嗎？我這邊 schedule 有點滿。
+mix	你先把那個 bug 修掉，我們下午再一起 review 你的 code。
+mix	昨天那場 demo 很順利，客戶說想要再看一版 prototype。
+mix	幫我把報告轉成 PDF，然後 email 給主管。
+mix	這週末要不要去 Costco 採買？順便吃個 pizza。
+mix	我的 iPhone 快沒電了，你有帶 charger 嗎？
+mix	新版 App 上線之後，crash rate 明顯下降很多。
+mix	公司下個月要導入 AI 客服系統，大家記得去上 training。
+mix	他在 TSMC 當 engineer，常常需要輪班。
+mix	麻煩你 double check 一下這份 Excel 的數字。
+mix	我們團隊每天早上都有十五分鐘的 stand up。
+mix	這杯 latte 幫我做 oat milk，少冰半糖謝謝。
+mix	最近在追那部 Netflix 的影集，劇情超級精彩。
+mix	請把會議連結貼在 Slack 的 general 頻道。
+mix	這個 API 回應太慢，要加 cache 才行。
+mix	老闆說這個 project 的 deadline 不能再延了。
+mix	你那台 laptop 要不要先 update 一下系統？
+mix	週五的 team building 訂在宜蘭，記得填表單。
+mix	我剛剛 Google 了一下，好像沒有人遇過這個問題。
+mix	VIP 客戶的訂單要優先處理，拜託了。
+entity	Please call me back at 0912-345-678 before five o'clock.
+entity	Your appointment is confirmed for March 15, 2027 at 3:30 PM.
+entity	The total comes to NT$12,580, including tax and shipping.
+entity	Send the signed contract to service.desk@example.com by Friday.
+entity	Our office is on the seventh floor of the building next to the station.
+entity	The new API supports streaming audio with very low latency.
+entity	Temperatures will reach 36°C this afternoon, so drink plenty of water.
+entity	Sales increased by 12.5% compared with the same quarter last year.
+entity	Your order number is AB1234CD and it ships from Taipei.
+entity	The VIP lounge is open from 7:00 AM to 11:00 PM.
+entity	客服專線是02-2345-6789，分機1023，週一到週五為您服務。
+entity	請在民國115年3月31日前繳清新台幣4,500元。
+entity	包裹寄到台北市中正區重慶南路一段122號5樓。
+entity	我的手機號碼是0987-654-321，到了打給我。
+entity	今天最高溫36.5°C，降雨機率只有10%。
+entity	The meeting is scheduled for 2027-01-08 in room 402.
+entity	Dial extension 3057 to reach the HR department today.
+entity	The GPU server has 128 GB of RAM and two NVMe drives.
+entity	Order 1,000 units now and save 8% on your next invoice.
+entity	Our address is No. 1, Section 4, Roosevelt Road, Taipei.

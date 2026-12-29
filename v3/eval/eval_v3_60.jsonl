@@ -1,0 +1,60 @@
+{"id": "v3_01", "category": "zh", "text": "欸，你今天晚餐想吃什麼？要不要一起去夜市走走。"}
+{"id": "v3_02", "category": "zh", "text": "真的假的，我都不知道他已經搬走了耶。"}
+{"id": "v3_03", "category": "zh", "text": "好啦好啦，等我把這封信寫完就陪你去。"}
+{"id": "v3_04", "category": "zh", "text": "不好意思讓您久等了，請問需要什麼服務呢？"}
+{"id": "v3_05", "category": "zh", "text": "中央氣象署表示，明天起東北季風增強，北部氣溫明顯下降。"}
+{"id": "v3_06", "category": "zh", "text": "根據最新統計，今年上半年的觀光人次比去年成長兩成。"}
+{"id": "v3_07", "category": "zh", "text": "市政府宣布，捷運新路段預計明年底正式通車。"}
+{"id": "v3_08", "category": "zh", "text": "您的包裹已經送達管理室，麻煩您有空的時候去領取。"}
+{"id": "v3_09", "category": "zh", "text": "很抱歉造成您的困擾，我們會立刻為您查詢訂單狀態。"}
+{"id": "v3_10", "category": "zh", "text": "阿嬤說天氣變涼了，叫我們出門要多穿一件外套。"}
+{"id": "v3_11", "category": "zh", "text": "這個週末我打算在家睡到自然醒，什麼事都不做。"}
+{"id": "v3_12", "category": "zh", "text": "垃圾車的音樂一響，整條巷子的人都跑出來了。"}
+{"id": "v3_13", "category": "zh", "text": "他們公司的企業文化很開放，大家有話直說。"}
+{"id": "v3_14", "category": "zh", "text": "老師，這一題我看了半天還是看不懂，可以再講一次嗎？"}
+{"id": "v3_15", "category": "zh", "text": "下個星期三是我媽媽的生日，你幫我想想要送什麼。"}
+{"id": "v3_16", "category": "zh", "text": "颱風快來了，記得把陽台上的花盆收進屋裡。"}
+{"id": "v3_17", "category": "zh", "text": "這家店的滷肉飯很香，難怪每天都排這麼長的隊。"}
+{"id": "v3_18", "category": "zh", "text": "感謝您的來電，本次通話將會錄音以確保服務品質。"}
+{"id": "v3_19", "category": "zh", "text": "你慢慢說沒關係，我們有的是時間。"}
+{"id": "v3_20", "category": "zh", "text": "醫生提醒民眾，流感高峰期間要勤洗手、多喝水。"}
+{"id": "v3_21", "category": "mix", "text": "等一下的 meeting 可以改到三點嗎？我這邊 schedule 有點滿。"}
+{"id": "v3_22", "category": "mix", "text": "你先把那個 bug 修掉，我們下午再一起 review 你的 code。"}
+{"id": "v3_23", "category": "mix", "text": "昨天那場 demo 很順利，客戶說想要再看一版 prototype。"}
+{"id": "v3_24", "category": "mix", "text": "幫我把報告轉成 PDF，然後 email 給主管。"}
+{"id": "v3_25", "category": "mix", "text": "這週末要不要去 Costco 採買？順便吃個 pizza。"}
+{"id": "v3_26", "category": "mix", "text": "我的 iPhone 快沒電了，你有帶 charger 嗎？"}
+{"id": "v3_27", "category": "mix", "text": "新版 App 上線之後，crash rate 明顯下降很多。"}
+{"id": "v3_28", "category": "mix", "text": "公司下個月要導入 AI 客服系統，大家記得去上 training。"}
+{"id": "v3_29", "category": "mix", "text": "他在 TSMC 當 engineer，常常需要輪班。"}
+{"id": "v3_30", "category": "mix", "text": "麻煩你 double check 一下這份 Excel 的數字。"}
+{"id": "v3_31", "category": "mix", "text": "我們團隊每天早上都有十五分鐘的 stand up。"}
+{"id": "v3_32", "category": "mix", "text": "這杯 latte 幫我做 oat milk，少冰半糖謝謝。"}
+{"id": "v3_33", "category": "mix", "text": "最近在追那部 Netflix 的影集，劇情超級精彩。"}
+{"id": "v3_34", "category": "mix", "text": "請把會議連結貼在 Slack 的 general 頻道。"}
+{"id": "v3_35", "category": "mix", "text": "這個 API 回應太慢，要加 cache 才行。"}
+{"id": "v3_36", "category": "mix", "text": "老闆說這個 project 的 deadline 不能再延了。"}
+{"id": "v3_37", "category": "mix", "text": "你那台 laptop 要不要先 update 一下系統？"}
+{"id": "v3_38", "category": "mix", "text": "週五的 team building 訂在宜蘭，記得填表單。"}
+{"id": "v3_39", "category": "mix", "text": "我剛剛 Google 了一下，好像沒有人遇過這個問題。"}
+{"id": "v3_40", "category": "mix", "text": "VIP 客戶的訂單要優先處理，拜託了。"}
+{"id": "v3_41", "category": "entity", "text": "Please call me back at 0912-345-678 before five o'clock."}
+{"id": "v3_42", "category": "entity", "text": "Your appointment is confirmed for March 15, 2027 at 3:30 PM."}
+{"id": "v3_43", "category": "entity", "text": "The total comes to NT$12,580, including tax and shipping."}
+{"id": "v3_44", "category": "entity", "text": "Send the signed contract to service.desk@example.com by Friday."}
+{"id": "v3_45", "category": "entity", "text": "Our office is on the seventh floor of the building next to the station."}
+{"id": "v3_46", "category": "entity", "text": "The new API supports streaming audio with very low latency."}
+{"id": "v3_47", "category": "entity", "text": "Temperatures will reach 36°C this afternoon, so drink plenty of water."}
+{"id": "v3_48", "category": "entity", "text": "Sales increased by 12.5% compared with the same quarter last year."}
+{"id": "v3_49", "category": "entity", "text": "Your order number is AB1234CD and it ships from Taipei."}
+{"id": "v3_50", "category": "entity", "text": "The VIP lounge is open from 7:00 AM to 11:00 PM."}
+{"id": "v3_51", "category": "entity", "text": "客服專線是02-2345-6789，分機1023，週一到週五為您服務。"}
+{"id": "v3_52", "category": "entity", "text": "請在民國115年3月31日前繳清新台幣4,500元。"}
+{"id": "v3_53", "category": "entity", "text": "包裹寄到台北市中正區重慶南路一段122號5樓。"}
+{"id": "v3_54", "category": "entity", "text": "我的手機號碼是0987-654-321，到了打給我。"}
+{"id": "v3_55", "category": "entity", "text": "今天最高溫36.5°C，降雨機率只有10%。"}
+{"id": "v3_56", "category": "entity", "text": "The meeting is scheduled for 2027-01-08 in room 402."}
+{"id": "v3_57", "category": "entity", "text": "Dial extension 3057 to reach the HR department today."}
+{"id": "v3_58", "category": "entity", "text": "The GPU server has 128 GB of RAM and two NVMe drives."}
+{"id": "v3_59", "category": "entity", "text": "Order 1,000 units now and save 8% on your next invoice."}
+{"id": "v3_60", "category": "entity", "text": "Our address is No. 1, Section 4, Roosevelt Road, Taipei."}

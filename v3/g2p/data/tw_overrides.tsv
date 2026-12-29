@@ -1,0 +1,14 @@
+# User-extensible pronunciation overrides: highest priority, longest match wins.
+# text <TAB> reading    (bopomofo syllables, one per character; or ARPABET for an English word)
+# X[conj] sets the reading of X wherever no lexicon word covers it.
+垃圾	ㄌㄜˋ ㄙㄜˋ
+和[conj]	ㄏㄢˋ
+企業	ㄑㄧˋ ㄧㄝˋ
+星期	ㄒㄧㄥ ㄑㄧˊ
+微軟	ㄨㄟˊ ㄖㄨㄢˇ
+角色	ㄐㄧㄠˇ ㄙㄜˋ
+widevine	W AY1 D V AY2 N
+irdeto	IH0 R D EH1 T OW0
+conax	K OW1 N AE0 K S
+verimatrix	V EH1 R IH0 M EY2 T R IH0 K S
+wimax	W AY1 M AE2 K S
