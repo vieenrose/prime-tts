@@ -1,0 +1,25 @@
+PrimeTTS v3 Web Demo
+Copyright (c) 2026 Luigi LIU
+
+PrimeTTS v3 web demo source code, runtime, and trained weights are licensed
+under the Prime Open-Source License (POSL) v1.0 (see root LICENSE).
+
+===========================================================================
+Third-Party Attributions
+===========================================================================
+
+1. Kyutai Mimi (kyutai/mimi) — Voice Encoder Weights
+   Source: https://huggingface.co/kyutai/mimi
+   License: Creative Commons Attribution 4.0 International (CC-BY-4.0)
+   Attribution: Kyutai (Défossez et al., "Moshi: a speech-text foundation
+   model for real-time dialogue", 2024).
+   Usage: The lazy-loaded `voice_enc.int8.onnx` model fetched from
+   Luigi/PrimeTTS-v3 embeds the frozen 12.5 Hz kyutai/mimi audio encoder
+   composed with PrimeTTS v3's POSL v1.0 LinearVAEBottleneck (512 -> 32).
+
+2. ONNX Runtime Web (onnxruntime-web)
+   License: MIT License
+
+3. CMU Pronouncing Dictionary (cmudict) — BSD-2-Clause
+4. OpenCC (BYVoid/OpenCC) — Apache-2.0
+5. Unicode Unihan Database — Unicode License v3

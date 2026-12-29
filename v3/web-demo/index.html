@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PrimeTTS v3 · Real-Time Streaming TTS + Voice Cloning (WASM)</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🎙️</text></svg>">
+<style>
+  :root { --bg:#0e1116; --card:#171c26; --fg:#e6edf3; --mut:#8b98a9; --acc:#5eead4; --acc2:#38bdf8; --warn:#f59e0b; --err:#f87171; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 -apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--fg); }
+  .wrap { max-width:740px; margin:0 auto; padding:32px 20px 64px; }
+  h1 { font-size:22px; margin:0 0 4px; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+  .sub { color:var(--mut); margin:0 0 24px; font-size:13px; }
+  .badge { display:inline-block; padding:2px 8px; border-radius:999px; background:#0b2b28; color:var(--acc); font-size:11px; font-weight:600; }
+  .card { background:var(--card); border:1px solid #232a36; border-radius:14px; padding:18px; }
+  textarea, input[type="text"] { width:100%; background:#0b0f16; color:var(--fg); border:1px solid #2a3342; border-radius:10px; padding:10px 12px; font-size:14.5px; font-family:inherit; }
+  textarea { min-height:92px; resize:vertical; }
+  select { background:#0b0f16; color:var(--fg); border:1px solid #2a3342; border-radius:8px; padding:6px 10px; font-size:13px; }
+  .row { display:flex; gap:10px; align-items:center; margin-top:14px; flex-wrap:wrap; }
+  button { background:linear-gradient(135deg,var(--acc),var(--acc2)); color:#04121a; border:0; font-weight:700; padding:10px 18px; border-radius:10px; cursor:pointer; font-size:14px; transition:opacity .15s; }
+  button:disabled { opacity:.45; cursor:default; }
+  button.sec { background:#1f2735; color:var(--fg); border:1px solid #2e384a; font-weight:600; }
+  button.sec:hover:not(:disabled) { border-color:var(--acc); }
+  button.rec { background:#3b1822; color:#fda4af; border:1px solid #7f1d1d; }
+  button.rec.active { background:#dc2626; color:#fff; border-color:#ef4444; }
+  .stat { font-variant-numeric:tabular-nums; color:var(--mut); font-size:12.5px; }
+  .stat b { color:var(--fg); }
+  .meter { height:6px; background:#0b0f16; border-radius:6px; overflow:hidden; margin-top:14px; }
+  .meter > i { display:block; height:100%; width:0; background:linear-gradient(90deg,var(--acc),var(--acc2)); transition:width .1s; }
+  .chips { margin-top:10px; display:flex; gap:7px; flex-wrap:wrap; }
+  .chip { font-size:12px; color:var(--mut); border:1px solid #2a3342; padding:4px 10px; border-radius:999px; cursor:pointer; user-select:none; }
+  .chip:hover { color:var(--fg); border-color:var(--acc); }
+  label.opt { color:var(--mut); font-size:13px; display:flex; align-items:center; gap:6px; }
+  .sectitle { font-size:12px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--mut); margin:28px 0 10px; }
+  .dl-link { color:var(--acc); font-size:13px; text-decoration:none; border:1px solid #2a3342; border-radius:8px; padding:6px 10px; display:inline-flex; align-items:center; gap:4px; }
+  .dl-link:hover { border-color:var(--acc); }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:10px; }
+  @media (max-width:560px){ .grid2 { grid-template-columns:1fr; } }
+  .drop { border:1px dashed #2e384a; border-radius:10px; padding:12px; background:#0b0f16; text-align:center; font-size:13px; color:var(--mut); }
+  .lvl-wrap { height:8px; background:#0b0f16; border-radius:6px; overflow:hidden; flex:1; min-width:100px; }
+  .lvl-bar { height:100%; width:0%; background:linear-gradient(90deg,var(--acc),var(--acc2)); transition:width .05s; }
+  .status-line { font-size:12.5px; color:var(--mut); margin-top:10px; min-height:18px; }
+  .status-line.err { color:var(--err); }
+  .status-line.ok { color:var(--acc); }
+  audio { width:100%; height:36px; margin-top:10px; }
+  footer { margin-top:36px; padding-top:18px; border-top:1px solid #1f2633; color:var(--mut); font-size:12px; line-height:1.7; }
+  footer a { color:var(--acc2); text-decoration:none; }
+  footer a:hover { text-decoration:underline; }
+  #loading { position:fixed; inset:0; background:#0b0f16; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; z-index:50; transition:opacity .3s; }
+  #loading.done { opacity:0; pointer-events:none; }
+  #loadlabel { color:var(--mut); font-size:13px; }
+  #loadbarwrap { width:280px; height:6px; background:#171c26; border-radius:6px; overflow:hidden; }
+  #loadbar { height:100%; width:0; background:linear-gradient(90deg,var(--acc),var(--acc2)); transition:width .2s; }
+  #loadnote { color:var(--mut); font-size:11.5px; max-width:300px; text-align:center; }
+</style>
+</head>
+<body>
+<div id="loading">
+  <div style="font-size:18px;font-weight:700;">PrimeTTS v3 · loading models…</div>
+  <div id="loadbarwrap"><div id="loadbar"></div></div>
+  <div id="loadlabel">Starting…</div>
+  <div id="loadnote">First load fetches ~52 MB of INT8 ONNX models &amp; Taiwan G2P tables (cached in your browser). Runs 100% locally in WebAssembly — no server.</div>
+</div>
+
+<div class="wrap">
+  <h1>PrimeTTS v3 · Streaming TTS <span class="badge" id="backend">WASM</span></h1>
+  <p class="sub">PrimeCALM-16k (12.5 Hz latent streaming, 80 ms frames) · Taiwan Mandarin (zh-TW) + English · Zero-Shot Voice Cloning · 100% client-side in your browser.</p>
+
+  <div class="sectitle">① Type &amp; Speak (Streaming TTS)</div>
+  <div class="card">
+    <textarea id="text" placeholder="輸入繁體中文或 English…">您好，幫您轉接給 Jason 王經理，他的分機是 2580。</textarea>
+    <div class="chips" id="chips"></div>
+    <div class="row">
+      <button id="go" disabled>▶ Speak (stream)</button>
+      <button id="stop" class="sec" style="display:none;">■ Stop</button>
+      <label class="opt">Voice
+        <select id="voice"></select>
+      </label>
+      <label class="opt">LSD
+        <select id="steps">
+          <option value="1" selected>1 step (fast)</option>
+          <option value="2">2 steps</option>
+        </select>
+      </label>
+      <label class="opt"><input type="checkbox" id="onenter" checked> stream on Enter</label>
+    </div>
+    <div class="row" style="justify-content:space-between;">
+      <span class="stat">TTFA <b id="ttfa">–</b> · RTF <b id="rtf">–</b> · frames <b id="frames">0</b> · <b id="audioLen">0.00s</b></span>
+      <a id="dlWav" class="dl-link" download="primetts-v3.wav" style="display:none;">⬇ WAV</a>
+    </div>
+    <div class="meter"><i id="bar"></i></div>
+    <div id="ttsStatus" class="status-line"></div>
+  </div>
+
+  <div class="sectitle">② Zero-Shot Voice Cloning (100% In-Browser)</div>
+  <div class="card">
+    <p style="margin:0 0 12px; color:var(--mut); font-size:13px;">
+      Record 3–5 s from your microphone or upload a clean speech clip (WAV/MP3/M4A/OGG/WebM) to clone any voice locally using <code>voice_enc.int8.onnx</code> (~39.4 MB, lazy-loaded once &amp; cached) into a portable ~60–127 KB <code>.pvoice</code> prompt.
+    </p>
+    <div class="row" style="margin-top:0;">
+      <button id="recBtn" class="rec" disabled>● Record (3–5 s)</button>
+      <div class="lvl-wrap"><div id="lvlBar" class="lvl-bar"></div></div>
+      <span class="stat" id="recTimer">0.0s / 5.0s</span>
+    </div>
+    <div class="grid2">
+      <div class="drop">
+        <label style="cursor:pointer; display:block;">
+          <b>Upload audio clip</b><br>
+          <span>WAV, MP3, M4A, OGG, WebM</span>
+          <input id="audioFile" type="file" accept="audio/*" style="display:none;">
+        </label>
+      </div>
+      <div class="drop">
+        <label style="cursor:pointer; display:block;">
+          <b>Import <code>.pvoice</code></b><br>
+          <span>Load an existing voice file</span>
+          <input id="pvoiceFile" type="file" accept=".pvoice,application/octet-stream" style="display:none;">
+        </label>
+      </div>
+    </div>
+    <audio id="refPreview" controls style="display:none;"></audio>
+    <div class="row">
+      <input id="voiceName" type="text" placeholder="Voice name (e.g. My Voice)" value="Cloned Voice" style="flex:1; min-width:160px;">
+      <button id="cloneBtn" disabled>✨ Clone Voice</button>
+      <a id="dlPvoice" class="dl-link" download="cloned_voice.pvoice" style="display:none;">⬇ Download .pvoice</a>
+    </div>
+    <div class="meter" id="cloneMeterWrap" style="display:none;"><i id="cloneBar"></i></div>
+    <div id="cloneStatus" class="status-line"></div>
+  </div>
+
+  <footer>
+    <b>PrimeTTS v3</b> ·
+    <a href="https://huggingface.co/Luigi/PrimeTTS-v3" target="_blank" rel="noopener">Model Weights (HF)</a> ·
+    <a href="https://github.com/vieenrose/prime-tts/tree/v3" target="_blank" rel="noopener">Source Code (GitHub)</a><br>
+    PrimeTTS v3 code, runtime, and trained weights are licensed under the <b>Prime Open-Source License (POSL) v1.0</b>.
+    The lazy-loaded voice encoder (<code>voice_enc.int8.onnx</code>) embeds the frozen <b>Kyutai Mimi</b> (<code>kyutai/mimi</code>) encoder composed with PrimeTTS v3's linear VAE bottleneck and is distributed under <b>CC-BY-4.0</b> (Kyutai, Défossez et al., <i>Moshi</i>, 2024).
+  </footer>
+</div>
+
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

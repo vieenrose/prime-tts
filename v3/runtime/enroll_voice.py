@@ -58,7 +58,7 @@ def make_causal_mask_np(n: int):
 
 
 def trim_silence(wav: np.ndarray, sr: int, top_db: float = 35.0, pad_ms: float = 80.0) -> np.ndarray:
-    """Energy-based leading/trailing silence trim."""
+    """Robust energy-based leading/trailing silence trim using 95th-percentile frame RMS."""
     if len(wav) == 0:
         return wav
     frame = max(1, int(sr * 0.02))
@@ -70,10 +70,10 @@ def trim_silence(wav: np.ndarray, sr: int, top_db: float = 35.0, pad_ms: float =
         np.sqrt(np.mean(wav[i * hop:i * hop + frame] ** 2) + 1e-12)
         for i in range(n_frames)
     ])
-    peak = float(rms.max())
-    if peak < 1e-6:
+    ref_level = float(np.percentile(rms, 95))
+    if ref_level < 1e-6:
         return wav
-    thresh = peak * (10.0 ** (-top_db / 20.0))
+    thresh = ref_level * (10.0 ** (-top_db / 20.0))
     active = np.where(rms >= thresh)[0]
     if len(active) == 0:
         return wav
@@ -83,7 +83,63 @@ def trim_silence(wav: np.ndarray, sr: int, top_db: float = 35.0, pad_ms: float =
     return wav[start:end]
 
 
-def load_and_resample_24k(wav_path: Path, trim: bool = True) -> np.ndarray:
+def select_best_voiced_window(wav24: np.ndarray, max_samples: int = PV_MAX * MIMI_FRAME_SAMPLES) -> np.ndarray:
+    """Select the highest voiced-density 4.96 s window when reference audio is longer."""
+    if len(wav24) <= max_samples:
+        return wav24
+    frame = MIMI_FRAME_SAMPLES
+    n_frames = len(wav24) // frame
+    win_frames = max_samples // frame
+    if n_frames <= win_frames:
+        return wav24[:max_samples]
+    frames = wav24[:n_frames * frame].reshape(n_frames, frame)
+    f_rms = np.sqrt(np.mean(frames ** 2, axis=1) + 1e-12)
+    ref = float(np.percentile(f_rms, 95))
+    voiced_thresh = max(1e-4, ref * 0.12)
+    best_start, best_score = 0, -1.0
+    for start in range(n_frames - win_frames + 1):
+        sl = f_rms[start:start + win_frames]
+        mask = sl >= voiced_thresh
+        score = float(mask.sum()) * 10.0 + float(np.minimum(sl[mask], ref * 1.5).sum())
+        if score > best_score:
+            best_score = score
+            best_start = start
+    off = best_start * frame
+    return wav24[off:off + max_samples]
+
+
+def normalize_reference_rms(
+    wav24: np.ndarray, target_rms: float = 0.10, knee: float = 0.88, ceiling: float = 0.95
+) -> np.ndarray:
+    """Active-speech RMS normalize to -20 dBFS (0.10 linear) + soft-knee peak limit <= 0.95."""
+    if len(wav24) == 0:
+        return wav24
+    frame = max(1, int(MIMI_SR * 0.02))
+    hop = max(1, int(MIMI_SR * 0.01))
+    if len(wav24) > frame:
+        n_frames = 1 + (len(wav24) - frame) // hop
+        rms = np.array([
+            np.sqrt(np.mean(wav24[i * hop:i * hop + frame] ** 2) + 1e-12)
+            for i in range(n_frames)
+        ])
+        ref = float(np.percentile(rms, 95))
+        active = rms[rms >= max(1e-4, ref * 0.12)]
+        active_rms = float(np.sqrt(np.mean(active ** 2))) if len(active) else float(np.sqrt(np.mean(wav24 ** 2)))
+    else:
+        active_rms = float(np.sqrt(np.mean(wav24 ** 2)))
+    if active_rms < 1e-6:
+        return wav24
+    gain = min(32.0, max(0.1, target_rms / active_rms))
+    out = (wav24 * gain).astype(np.float32)
+    ax = np.abs(out)
+    over = ax > knee
+    if np.any(over):
+        headroom = max(1e-4, ceiling - knee)
+        out[over] = np.sign(out[over]) * np.minimum(ceiling, knee + headroom * np.tanh((ax[over] - knee) / headroom))
+    return np.ascontiguousarray(out, dtype=np.float32)
+
+
+def load_and_resample_24k(wav_path: Path, trim: bool = True, normalize_rms: bool = True) -> np.ndarray:
     import soundfile as sf
     wav, sr = sf.read(str(wav_path), dtype="float32", always_2d=False)
     if wav.ndim == 2:
@@ -95,17 +151,36 @@ def load_and_resample_24k(wav_path: Path, trim: bool = True) -> np.ndarray:
         from math import gcd
         g = gcd(MIMI_SR, sr)
         wav = resample_poly(wav, MIMI_SR // g, sr // g).astype(np.float32)
-    # Peak-normalize lightly if clipping
-    peak = float(np.abs(wav).max())
-    if peak > 0.99:
-        wav = wav * (0.95 / peak)
+    wav = select_best_voiced_window(wav, PV_MAX * MIMI_FRAME_SAMPLES)
+    if normalize_rms:
+        wav = normalize_reference_rms(wav)
+    else:
+        peak = float(np.abs(wav).max())
+        if peak > 0.99:
+            wav = wav * (0.95 / peak)
     return np.ascontiguousarray(wav, dtype=np.float32)
+
+
+def encode_wav_to_latents_onnx(wav24: np.ndarray, voice_enc_onnx: Path, threads: int = 4) -> np.ndarray:
+    """Encode 24 kHz mono float32 waveform -> [T, 32] latents using exported voice_enc ONNX (no PyTorch)."""
+    max_samples = PV_MAX * MIMI_FRAME_SAMPLES
+    if len(wav24) > max_samples:
+        wav24 = wav24[:max_samples]
+    rem = len(wav24) % MIMI_FRAME_SAMPLES
+    if rem:
+        wav24 = np.pad(wav24, (0, MIMI_FRAME_SAMPLES - rem))
+    so = ort.SessionOptions()
+    so.intra_op_num_threads = threads
+    so.inter_op_num_threads = 1
+    sess = ort.InferenceSession(str(voice_enc_onnx.expanduser()), so, providers=["CPUExecutionProvider"])
+    z = sess.run(None, {"wav24": wav24[None, None, :].astype(np.float32)})[0][0]
+    return np.ascontiguousarray(z[:PV_MAX], dtype=np.float32)
 
 
 def encode_wav_to_latents(wav24: np.ndarray, codec_ckpt: Path, device: str = "cpu") -> np.ndarray:
     """Encode 24 kHz mono float32 waveform -> [T, 32] deterministic VAE latents at 12.5 Hz."""
     import torch
-    from mimi import encode_latents, load_mimi
+    from mimi import load_mimi
     from primedec import LinearVAEBottleneck
 
     # Truncate to max PV_MAX frames (4.96 s) and pad to multiple of 1920 samples
@@ -127,8 +202,13 @@ def encode_wav_to_latents(wav24: np.ndarray, codec_ckpt: Path, device: str = "cp
 
     with torch.inference_mode():
         w = torch.from_numpy(wav24)[None, None, :].to(device)
-        h = encode_latents(mimi, w)  # [1, T, 512]
-        mu = bn.encode(h.transpose(1, 2))  # [1, 32, T]
+        enc_out = mimi.encoder(w)
+        if hasattr(enc_out, "latents"):
+            h = enc_out.latents  # [1, 512, T]
+        else:
+            h = mimi.encoder_transformer(enc_out.transpose(1, 2), use_cache=False)[0].transpose(1, 2)
+            h = mimi.downsample(h)  # [1, 512, T]
+        mu = bn.encode(h)  # [1, 32, T]
         z = mu[0].transpose(0, 1).cpu().numpy().astype(np.float32)
     return z[:PV_MAX]
 
@@ -171,7 +251,8 @@ def main():
     src = ap.add_mutually_exclusive_group(required=True)
     src.add_argument("--wav", type=Path, help="Input 3-5 s reference WAV file")
     src.add_argument("--latent-npy", type=Path, help="Precomputed [T, 32] float32/float16 latent .npy file")
-    ap.add_argument("--codec-ckpt", type=Path, default=None, help="Phase 1A ema_final.pt (required with --wav)")
+    ap.add_argument("--codec-ckpt", type=Path, default=None, help="Phase 1A ema_final.pt (for PyTorch WAV enrollment)")
+    ap.add_argument("--voice-enc", type=Path, default=None, help="Exported voice_enc.int8.onnx (PyTorch-free WAV enrollment)")
     ap.add_argument("--backbone", type=Path, required=True, help="Path to backbone.onnx or backbone.int8.onnx")
     ap.add_argument("--out", type=Path, required=True, help="Output .pvoice file path")
     ap.add_argument("--max-frames", type=int, default=PV_MAX, help="Max prompt frames (default 62 ~= 4.96 s)")
@@ -183,10 +264,13 @@ def main():
 
     max_f = min(max(1, a.max_frames), PV_MAX)
     if a.wav:
-        if not a.codec_ckpt:
-            ap.error("--codec-ckpt is required when enrolling from --wav")
         wav24 = load_and_resample_24k(a.wav.expanduser(), trim=not a.no_trim)
-        prompt_z = encode_wav_to_latents(wav24, a.codec_ckpt, device=a.device)[:max_f]
+        if a.voice_enc:
+            prompt_z = encode_wav_to_latents_onnx(wav24, a.voice_enc, threads=a.threads)[:max_f]
+        elif a.codec_ckpt:
+            prompt_z = encode_wav_to_latents(wav24, a.codec_ckpt, device=a.device)[:max_f]
+        else:
+            ap.error("Either --voice-enc or --codec-ckpt is required when enrolling from --wav")
     else:
         prompt_z = np.load(str(a.latent_npy.expanduser())).astype(np.float32)[:max_f]
 

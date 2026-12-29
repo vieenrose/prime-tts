@@ -160,6 +160,79 @@ def _apply_fade(wav: np.ndarray, fade_samples: int, fade_in: bool = False, fade_
     return out
 
 
+class StreamLoudnessNormalizer:
+    """Active-speech-gated symmetric RMS-power EMA normalizer + soft-knee peak limiter (<= 0.98)."""
+
+    def __init__(
+        self,
+        target_rms: float = 0.10,
+        silence_gate: float = 0.015,
+        min_gain: float = 0.20,
+        max_gain: float = 8.0,
+        alpha: float = 0.25,
+        clause_alpha: float = 0.50,
+        clause_warmup_frames: int = 4,
+        attack_samples: int = 128,
+        knee: float = 0.90,
+        ceiling: float = 0.98,
+    ):
+        self.target_rms = target_rms
+        self.silence_gate = silence_gate
+        self.min_gain = min_gain
+        self.max_gain = max_gain
+        self.alpha = alpha
+        self.clause_alpha = clause_alpha
+        self.clause_warmup_frames = clause_warmup_frames
+        self.attack_samples = attack_samples
+        self.knee = knee
+        self.ceiling = ceiling
+        self.initialized = False
+        self.env_power = target_rms * target_rms
+        self.prev_gain = 1.0
+        self.clause_active_count = 0
+
+    def on_new_clause(self):
+        self.clause_active_count = 0
+
+    def _clamp_gain(self, g: float) -> float:
+        return min(self.max_gain, max(self.min_gain, g))
+
+    def process_frame(self, pcm: np.ndarray) -> np.ndarray:
+        n = len(pcm)
+        if n == 0:
+            return pcm
+        clean = np.nan_to_num(pcm.astype(np.float32, copy=False), nan=0.0, posinf=0.0, neginf=0.0)
+        raw_power = float(np.mean(clean * clean))
+        raw_rms = math.sqrt(raw_power)
+        start_gain = self.prev_gain
+        end_gain = self.prev_gain
+        if raw_rms >= self.silence_gate:
+            if not self.initialized:
+                self.env_power = raw_power
+                self.initialized = True
+                start_gain = self._clamp_gain(self.target_rms / max(math.sqrt(self.env_power), 1e-6))
+                end_gain = start_gain
+            else:
+                a = self.clause_alpha if self.clause_active_count < self.clause_warmup_frames else self.alpha
+                self.env_power = (1.0 - a) * self.env_power + a * raw_power
+                end_gain = self._clamp_gain(self.target_rms / max(math.sqrt(self.env_power), 1e-6))
+            self.clause_active_count += 1
+        ramp_len = min(n, self.attack_samples) if end_gain < start_gain else n
+        gain_arr = np.full(n, end_gain, dtype=np.float32)
+        if ramp_len > 1:
+            gain_arr[:ramp_len] = np.linspace(start_gain, end_gain, ramp_len, dtype=np.float32)
+        out = clean * gain_arr
+        ax = np.abs(out)
+        over = ax > self.knee
+        if np.any(over):
+            headroom = max(1e-4, self.ceiling - self.knee)
+            out[over] = np.sign(out[over]) * np.minimum(
+                self.ceiling, self.knee + headroom * np.tanh((ax[over] - self.knee) / headroom)
+            )
+        self.prev_gain = end_gain
+        return out.astype(np.float32, copy=False)
+
+
 def float_to_pcm16(wav: np.ndarray) -> bytes:
     clipped = np.clip(wav, -1.0, 1.0)
     return (clipped * 32767.0).astype("<i2").tobytes()
@@ -305,7 +378,7 @@ class PrimeTTSv3:
         text: str,
         voice=None,
         steps: int = 1,
-        temp: float = 0.7,
+        temp: float = 0.45,
         seed: int = 1234,
         chunked: bool = True,
         first_weight: float = 8.0,
@@ -314,6 +387,7 @@ class PrimeTTSv3:
         fade_ms: float = 4.0,
         max_frames_per_clause: int = 250,
         rng_mode: str = "xorshift",
+        normalize: bool = True,
         stats: Optional[SynthStats] = None,
     ) -> Iterator[np.ndarray]:
         """Yield 16 kHz float32 PCM chunks (1280 samples / 80 ms per frame) as each frame is decoded."""
@@ -333,6 +407,7 @@ class PrimeTTSv3:
 
         xrng = _XorshiftGauss(seed) if rng_mode == "xorshift" else None
         nrng = np.random.default_rng(seed) if rng_mode != "xorshift" else None
+        normalizer = StreamLoudnessNormalizer() if normalize else None
 
         fade_samples = int(self.sample_rate * fade_ms / 1000.0)
         pause_samples = int(self.sample_rate * clause_pause_ms / 1000.0)
@@ -345,6 +420,8 @@ class PrimeTTSv3:
             stats.phones += L
             if L == 0:
                 continue
+            if normalizer is not None and c_idx > 0:
+                normalizer.on_new_clause()
 
             # Phone encoder + backbone prefill on top of .pvoice KV prefix
             t_pre = time.perf_counter()
@@ -404,6 +481,8 @@ class PrimeTTSv3:
                 # Decode 80 ms PCM frame immediately
                 t_dec = time.perf_counter()
                 pcm = self._decode_frame(z[0], dec_state)
+                if normalizer is not None:
+                    pcm = normalizer.process_frame(pcm)
                 t_dec_end = time.perf_counter()
                 stats.dec_ms += (t_dec_end - t_dec) * 1000.0
 
@@ -460,11 +539,12 @@ class PrimeTTSv3:
         text: str,
         voice=None,
         steps: int = 1,
-        temp: float = 0.7,
+        temp: float = 0.45,
         seed: int = 1234,
         chunked: bool = True,
         clause_pause_ms: float = 40.0,
         rng_mode: str = "xorshift",
+        normalize: bool = True,
     ) -> Tuple[np.ndarray, SynthStats]:
         stats = SynthStats()
         chunks = list(
@@ -477,6 +557,7 @@ class PrimeTTSv3:
                 chunked=chunked,
                 clause_pause_ms=clause_pause_ms,
                 rng_mode=rng_mode,
+                normalize=normalize,
                 stats=stats,
             )
         )

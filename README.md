@@ -1,6 +1,9 @@
 # PrimeTTS v3 (`PrimeCALM-16k`)
 
-**PrimeTTS v3** is a lightweight, causal streaming Text-to-Speech (TTS) architecture with **zero-shot voice cloning** for bilingual **Taiwan Mandarin (`zh-TW`) + English** synthesis at **16 kHz**, designed to run in real time on edge ARM CPUs (**Jetson Nano**, **Amlogic S905X5**, and **DGX Spark**), licensed under the **Prime Open-Source License (POSL) v1.0**.
+**PrimeTTS v3** is a lightweight, causal streaming Text-to-Speech (TTS) architecture with **zero-shot voice cloning** for bilingual **Taiwan Mandarin (`zh-TW`) + English** synthesis at **16 kHz**, designed to run in real time on edge ARM CPUs (**Jetson Nano**, **Amlogic S905X5**, and **DGX Spark**) and 100% client-side in WebAssembly, licensed under the **Prime Open-Source License (POSL) v1.0**.
+
+- **Pretrained ONNX Bundle**: [huggingface.co/Luigi/PrimeTTS-v3](https://huggingface.co/Luigi/PrimeTTS-v3) (~52 MB INT8 core + optional 39.4 MB `voice_enc.int8.onnx`)
+- **Live Browser Demo (WASM + Zero-Shot Voice Cloning)**: [huggingface.co/spaces/Luigi/PrimeTTS-v3-Streaming](https://huggingface.co/spaces/Luigi/PrimeTTS-v3-Streaming)
 
 > Looking for PrimeTTS v2.1 (POSL v1.0)? It lives on the [`custom-runtime`](https://github.com/vieenrose/prime-tts/tree/custom-runtime) branch.
 
@@ -90,7 +93,7 @@ PrimeTTS v3 supports zero-shot speaker adaptation without fine-tuning:
 | **Phase 1A** | `PrimeDec-16k` causal 16 kHz decoder (`kyutai/mimi` + `512→32` VAE) | **PASS (`zhtw_v2`)** | [`v3/codec/PHASE1A_REPORT.md`](v3/codec/PHASE1A_REPORT.md) |
 | **Phase 1B** | `prime-g2p-tw` bilingual `zh-TW` + English G2P frontend | **PASS** | [`v3/g2p/PHASE1B_REPORT.md`](v3/g2p/PHASE1B_REPORT.md) |
 | **Phase 2** | `PrimeCALM-16k` acoustic model + LSD flow-map head (`26.14M`) | **PASS** | [`v3/acoustic/PHASE2_REPORT.md`](v3/acoustic/PHASE2_REPORT.md) |
-| **Phase 3** | Production streaming runtime (Python + C11, `.pvoice`, CLI & HTTP `/v1/audio/speech`) | **PASS** | [`v3/runtime/PHASE3_REPORT.md`](v3/runtime/PHASE3_REPORT.md) |
+| **Phase 3** | Production streaming runtime (Python + C11 + WASM web demo, `.pvoice`, CLI & HTTP `/v1/audio/speech`) | **PASS** | [`v3/runtime/PHASE3_REPORT.md`](v3/runtime/PHASE3_REPORT.md), [`v3/web-demo/DEMO_VERIFICATION.md`](v3/web-demo/DEMO_VERIFICATION.md) |
 
 ---
 
@@ -174,7 +177,7 @@ PyTorch-free production inference stack (**52.04 MB** total INT8 ONNX bundle, **
 | **Amlogic S905X5** (4× A510) | 4×1T concurrent streams | **84–116 ms** | **0.27–0.34** / stream (~13.7× agg.) | **0.0 ms** | **102–104 MB** / proc |
 | **DGX Spark** (Grace CPU) | 4T single stream | **3.4 ms** | **0.0162** (61.7× RT) | **0.0 ms** | **102.9 MB** |
 
-Full format spec, parity results, and runtime guide: [`v3/runtime/PHASE3_REPORT.md`](v3/runtime/PHASE3_REPORT.md), [`v3/runtime/README.md`](v3/runtime/README.md), and [`v3/runtime/FORMAT.md`](v3/runtime/FORMAT.md).
+Full format spec, parity results, and runtime guide: [`v3/runtime/PHASE3_REPORT.md`](v3/runtime/PHASE3_REPORT.md), [`v3/runtime/README.md`](v3/runtime/README.md), [`v3/runtime/FORMAT.md`](v3/runtime/FORMAT.md), and [`v3/web-demo/DEMO_VERIFICATION.md`](v3/web-demo/DEMO_VERIFICATION.md) (recommended default `temp=0.45`, P0 streaming loudness stabilization & reference RMS preprocessing, and 10-speaker unseen EN + bilingual cloning verification).
 
 ---
 
@@ -194,6 +197,7 @@ v3/                         # PrimeTTS v3 source code, eval sets, and reports
 ├── g2p/                    # Phase 1B: prime-g2p-tw frontend, data builders, training, tests, benchmarks
 ├── acoustic/               # Phase 2: PrimeCALM-16k backbone + LSD head, CTC aligner, train/eval/export
 ├── runtime/                # Phase 3: PyTorch-free Python + C11 streaming runtime, .pvoice, CLI, HTTP server
+├── web-demo/               # Static WASM/ORT-Web streaming TTS + in-browser zero-shot voice cloning demo
 └── eval/                   # Frozen G2P evaluation sets (eval_v3_60, tw_polyphones_300, tw_confirm_120, eval_big)
 
 v3_phase0/                  # Phase 0 untrained speed skeleton & edge benchmarks

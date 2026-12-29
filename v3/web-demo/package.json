@@ -1,0 +1,21 @@
+{
+  "name": "primetts-v3-web-demo",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "LicenseRef-Prime-Open-Source-1.0",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview --port 4173",
+    "test:g2p": "node tests/test_g2p_parity.mjs",
+    "test:pvoice": "node tests/test_pvoice.mjs",
+    "test:audio": "node tests/test_audio_stabilization.mjs"
+  },
+  "dependencies": {
+    "onnxruntime-web": "^1.21.0"
+  },
+  "devDependencies": {
+    "vite": "^6.2.0"
+  }
+}
