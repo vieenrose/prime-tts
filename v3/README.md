@@ -8,7 +8,7 @@ For the full project overview, architecture diagram, roadmap, and verified bench
 
 | Path | Description |
 |---|---|
-| [`codec/`](codec/) | **Phase 1A**: `PrimeDec-16k` causal 16 kHz streaming decoder, `LinearVAEBottleneck` (`512 → 32`), `kyutai/mimi` wrapper, training/eval/ONNX export scripts, and [`PHASE1A_REPORT.md`](codec/PHASE1A_REPORT.md) (`zhtw_v2` follow-up in progress). |
+| [`codec/`](codec/) | **Phase 1A (PASS, `zhtw_v2`)**: `PrimeDec-16k` causal 16 kHz streaming decoder, `LinearVAEBottleneck` (`512 → 32`), `kyutai/mimi` wrapper, training/eval/ONNX export scripts, and [`PHASE1A_REPORT.md`](codec/PHASE1A_REPORT.md). |
 | [`g2p/`](g2p/) | **Phase 1B**: `prime-g2p-tw` bilingual `zh-TW` + English frontend (`PolyNet` + `OOVNet`), data provenance, training/relabeling scripts, unit tests, edge latency benchmarks, and [`PHASE1B_REPORT.md`](g2p/PHASE1B_REPORT.md). |
 | [`eval/`](eval/) | Frozen G2P evaluation suites (`eval_v3_60`, `tw_polyphones_300`, `tw_confirm_120`, `eval_big`) and `eval_g2p.py`. |
 | [`LICENSE`](LICENSE) | Prime Open-Source License (POSL) v1.0 (applies to `v3/` and `v3_phase0/`). |

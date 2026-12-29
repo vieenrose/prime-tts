@@ -3,7 +3,8 @@
 
 Zero disk latent cache: reads raw audio directly from manifest/{train,dev}.jsonl (with per-worker
 parquet shard buffering for LibriTTS-R), encodes 24-frame crops in batched bf16 on GPU, and retains
-only last.pt + best.pt under --run to keep disk usage < 500 MB.
+only last.pt + best.pt (+ ema_final.pt at end) under --run to keep disk usage < 600 MB.
+Supports --corpus-weights, --exclude-speakers-from, and --init-from warm-start fine-tuning.
 Usage: python train.py --run ~/primetts-v3-codec-runs/base [--variant base|wide] [--steps 300000]
 """
 import argparse
@@ -58,51 +59,76 @@ def crop_audio(wav, sr, seg_frames, rng):
     return np.clip(c24, -1.0, 1.0), np.clip(c16, -1.0, 1.0)
 
 
-class OnTheFlyCrops(IterableDataset):
-    """Shard-buffered random crop sampler over manifest/*.jsonl (zero disk cache)."""
+def parse_weights(spec):
+    if not spec:
+        return None
+    out = {}
+    for part in spec.split(","):
+        k, v = part.split("=")
+        out[k.strip()] = float(v.strip())
+    return out
 
-    def __init__(self, manifest_path, seg_frames, shard_draws=128):
+
+class OnTheFlyCrops(IterableDataset):
+    """Corpus-weighted, shard-buffered random crop sampler over manifest/*.jsonl (zero disk cache)."""
+
+    def __init__(self, manifest_path, seg_frames, corpus_weights=None, exclude_speakers=None, shard_draws=128):
         min_dur = seg_frames / 12.5
+        excl = set(exclude_speakers or ())
         rows = [json.loads(x) for x in open(manifest_path, encoding="utf-8")]
-        rows = [r for r in rows if r.get("dur", 0.0) >= min_dur]
-        pq_map = collections.defaultdict(list)
-        file_rows = []
+        rows = [r for r in rows if r.get("dur", 0.0) >= min_dur and r.get("speaker") not in excl]
+        by_corpus = collections.defaultdict(list)
         for r in rows:
-            if "row" in r:
-                pq_map[r["path"]].append(r["row"])
+            by_corpus[r["corpus"]].append(r)
+        self.corpora = sorted(by_corpus.keys())
+        self.buckets = {}
+        raw_w = []
+        for c in self.corpora:
+            crows = by_corpus[c]
+            if "row" in crows[0]:
+                pq_map = collections.defaultdict(list)
+                for r in crows:
+                    pq_map[r["path"]].append(r["row"])
+                paths = sorted(pq_map.keys())
+                rids = [np.array(pq_map[p], dtype=np.int32) for p in paths]
+                w = np.array([len(x) for x in rids], dtype=np.float64)
+                w /= w.sum()
+                self.buckets[c] = ("parquet", paths, rids, w)
             else:
-                file_rows.append(r["path"])
-        self.pq_paths = sorted(pq_map.keys())
-        self.pq_rows = [np.array(pq_map[p], dtype=np.int32) for p in self.pq_paths]
-        self.pq_weights = np.array([len(x) for x in self.pq_rows], dtype=np.float64)
-        self.pq_total = int(self.pq_weights.sum())
-        if self.pq_total > 0:
-            self.pq_weights /= self.pq_weights.sum()
-        self.file_rows = file_rows
-        self.pq_prob = self.pq_total / max(1, self.pq_total + len(file_rows))
+                self.buckets[c] = ("file", [r["path"] for r in crows])
+            raw_w.append(corpus_weights[c] if (corpus_weights and c in corpus_weights) else float(len(crows)))
+        self.probs = np.array(raw_w, dtype=np.float64)
+        self.probs /= self.probs.sum()
         self.seg_frames = seg_frames
         self.shard_draws = shard_draws
+        summary = ", ".join(
+            f"{c}: {len(by_corpus[c])} utts ({len({r['speaker'] for r in by_corpus[c]})} spk) p={p:.3f}"
+            for c, p in zip(self.corpora, self.probs)
+        )
+        print(f"Sampler ({len(excl)} excluded spk): {summary}", flush=True)
 
     def __iter__(self):
         info = torch.utils.data.get_worker_info()
         rng = np.random.default_rng(None if info is None else info.seed)
-        cur_table = None
-        cur_rows = None
-        draws_left = 0
+        pq_state = {}
         while True:
             try:
-                if self.pq_total > 0 and (len(self.file_rows) == 0 or rng.random() < self.pq_prob):
+                c = self.corpora[int(rng.choice(len(self.corpora), p=self.probs))]
+                bucket = self.buckets[c]
+                if bucket[0] == "parquet":
+                    _, paths, rids, w = bucket
+                    cur_table, cur_rows, draws_left = pq_state.get(c, (None, None, 0))
                     if draws_left <= 0 or cur_table is None:
-                        idx = int(rng.choice(len(self.pq_paths), p=self.pq_weights))
-                        cur_table = pq.read_table(self.pq_paths[idx], columns=["audio"]).column("audio")
-                        cur_rows = self.pq_rows[idx]
+                        idx = int(rng.choice(len(paths), p=w))
+                        cur_table = pq.read_table(paths[idx], columns=["audio"]).column("audio")
+                        cur_rows = rids[idx]
                         draws_left = self.shard_draws
                     row_id = int(cur_rows[int(rng.integers(len(cur_rows)))])
-                    draws_left -= 1
+                    pq_state[c] = (cur_table, cur_rows, draws_left - 1)
                     wav, sr = sf.read(io.BytesIO(cur_table[row_id]["bytes"].as_py()), dtype="float32")
                 else:
-                    path = self.file_rows[int(rng.integers(len(self.file_rows)))]
-                    wav, sr = sf.read(path, dtype="float32")
+                    paths = bucket[1]
+                    wav, sr = sf.read(paths[int(rng.integers(len(paths)))], dtype="float32")
                 w24, w16 = crop_audio(wav, sr, self.seg_frames, rng)
                 yield torch.from_numpy(w24), torch.from_numpy(w16)
             except Exception:
@@ -147,7 +173,11 @@ def main():
     ap.add_argument("--seg", type=int, default=16)       # 1.28 s
     ap.add_argument("--ctx", type=int, default=8)        # extra frames of context, excluded from the losses
     ap.add_argument("--lr", type=float, default=5e-4)
+    ap.add_argument("--lr-d", type=float, default=2e-4)
     ap.add_argument("--workers", type=int, default=8)
+    ap.add_argument("--corpus-weights", default="")
+    ap.add_argument("--exclude-speakers-from", type=Path)
+    ap.add_argument("--init-from", type=Path)
     ap.add_argument("--bf16", action=argparse.BooleanOptionalAction, default=True)
     a = ap.parse_args()
     torch.manual_seed(0)
@@ -161,13 +191,13 @@ def main():
     G, D, rec = build(a.variant).cuda(), Discriminators().cuda(), ReconLoss().cuda()
     g_params = list(BN.parameters()) + list(G.parameters())
     opt_g = torch.optim.AdamW(g_params, a.lr, betas=(0.8, 0.9), fused=True)
-    opt_d = torch.optim.AdamW(D.parameters(), 2e-4, betas=(0.8, 0.9), fused=True)
+    opt_d = torch.optim.AdamW(D.parameters(), a.lr_d, betas=(0.8, 0.9), fused=True)
     decay = lambda step: 0.5 ** (step / (a.steps / 3))     # x1/8 at the end
     sch_g = torch.optim.lr_scheduler.LambdaLR(opt_g, decay)
     sch_d = torch.optim.lr_scheduler.LambdaLR(opt_d, decay)
     ema = {k: v.clone() for k, v in G.state_dict().items()}
     ema_bn = {k: v.clone() for k, v in BN.state_dict().items()}
-    step, best_dm = 0, float("inf")
+    step, best_dm, need_stats = 0, float("inf"), True
 
     if (run / "last.pt").exists():
         ck = torch.load(run / "last.pt", map_location="cuda", weights_only=True)
@@ -176,10 +206,27 @@ def main():
         best_dm = ck.get("best_dm", float("inf"))
         opt_g.load_state_dict(ck["opt_g"]); opt_d.load_state_dict(ck["opt_d"])
         sch_g.load_state_dict(ck["sch_g"]); sch_d.load_state_dict(ck["sch_d"])
+        need_stats = False
         print(f"Resumed from {run / 'last.pt'} at step={step} best_dm={best_dm:.4f}", flush=True)
+    elif a.init_from:
+        ck = torch.load(a.init_from.expanduser(), map_location="cuda", weights_only=True)
+        G.load_state_dict(ck["ema"]); BN.load_state_dict(ck["ema_bn"])
+        if "d" in ck:
+            D.load_state_dict(ck["d"])
+        ema = {k: v.clone() for k, v in G.state_dict().items()}
+        ema_bn = {k: v.clone() for k, v in BN.state_dict().items()}
+        need_stats = False
+        print(f"Warm-started from {a.init_from} (src step={ck.get('step')}, has_d={'d' in ck})", flush=True)
 
-    loader = DataLoader(OnTheFlyCrops(a.manifest_root / "train.jsonl", a.seg + a.ctx),
-                        batch_size=a.batch, num_workers=a.workers, pin_memory=True, prefetch_factor=4)
+    excl_spk = None
+    if a.exclude_speakers_from:
+        ep = a.exclude_speakers_from.expanduser()
+        excl_spk = {json.loads(x)["speaker"] for x in open(ep, encoding="utf-8")}
+    loader = DataLoader(
+        OnTheFlyCrops(a.manifest_root / "train.jsonl", a.seg + a.ctx,
+                      corpus_weights=parse_weights(a.corpus_weights), exclude_speakers=excl_spk),
+        batch_size=a.batch, num_workers=a.workers, pin_memory=True, prefetch_factor=4,
+    )
     dev_raw = load_dev_batches(a.manifest_root / "dev.jsonl", a.seg + a.ctx, a.batch, n_batches=8)
     amp_dtype = torch.bfloat16 if a.bf16 else torch.float32
 
@@ -192,8 +239,7 @@ def main():
     del dev_raw
 
     it = iter(loader)
-    if step == 0:
-        # Estimate h_mean and h_std on 50 training batches (~38,400 frames)
+    if need_stats:
         s1 = torch.zeros(512, dtype=torch.float64, device="cuda")
         s2 = torch.zeros(512, dtype=torch.float64, device="cuda")
         cnt = 0
@@ -235,7 +281,7 @@ def main():
             opt_d.step()
             sch_d.step()
         stft, mel = rec(y_hat_f, y)
-        beta = a.kl_weight * min(1.0, step / max(1, a.kl_warmup))
+        beta = a.kl_weight * (min(1.0, step / a.kl_warmup) if a.kl_warmup > 0 else 1.0)
         loss = 45 * mel + 10 * stft + beta * kl.float()
         adv = fm = torch.zeros((), device="cuda")
         if adv_on:
@@ -253,7 +299,7 @@ def main():
         D.requires_grad_(True)
         step += 1
         with torch.no_grad():
-            alpha = 0.001 if step > 1000 else 1.0
+            alpha = 0.001 if (step > 1000 or a.init_from is not None) else 1.0
             for k, v in G.state_dict().items():
                 ema[k].lerp_(v, alpha)
             for k, v in BN.state_dict().items():

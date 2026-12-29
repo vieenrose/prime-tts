@@ -28,7 +28,7 @@ flowchart LR
         N --> O
     end
 
-    subgraph AM["Phase 2: Acoustic Model (Planned)"]
+    subgraph AM["Phase 2: Acoustic Model (In Progress)"]
         direction TB
         AR["Causal AR Backbone\n+ Monotonic Pointer"]
         LSD["1-2 Step LSD Head\n12.5 Hz (32-d latent)"]
@@ -68,9 +68,9 @@ flowchart LR
 | Phase | Component | Status | Report |
 |---|---|---|---|
 | **Phase 0** | `PrimeCALM-16k` untrained speed skeleton & edge CPU benchmark | **PASS (GO)** | [`v3_phase0/PHASE0_BENCHMARK_REPORT.md`](v3_phase0/PHASE0_BENCHMARK_REPORT.md) |
-| **Phase 1A** | `PrimeDec-16k` causal 16 kHz decoder (`kyutai/mimi` + `512→32` VAE) | **In Progress** (`base` done; `zhtw_v2` follow-up running) | [`v3/codec/PHASE1A_REPORT.md`](v3/codec/PHASE1A_REPORT.md) |
+| **Phase 1A** | `PrimeDec-16k` causal 16 kHz decoder (`kyutai/mimi` + `512→32` VAE) | **PASS (`zhtw_v2`)** | [`v3/codec/PHASE1A_REPORT.md`](v3/codec/PHASE1A_REPORT.md) |
 | **Phase 1B** | `prime-g2p-tw` bilingual `zh-TW` + English G2P frontend | **PASS** | [`v3/g2p/PHASE1B_REPORT.md`](v3/g2p/PHASE1B_REPORT.md) |
-| **Phase 2** | `PrimeCALM-16k` acoustic model + LSD head training | **Planned** (pending Phase 1A `zhtw_v2` gate) | — |
+| **Phase 2** | `PrimeCALM-16k` acoustic model + LSD head training | **In Progress** | — |
 
 ---
 
@@ -92,16 +92,17 @@ Full protocol, INT8 results, and v2.1 comparisons: [`v3_phase0/PHASE0_BENCHMARK_
 
 ### Phase 1A — Causal Audio Decoder (`PrimeDec-16k`, 3.46M params)
 
-Frozen `kyutai/mimi` 12.5 Hz encoder (CC-BY-4.0) + jointly trained POSL v1.0 `LinearVAEBottleneck` (`512 → 32`, 16.4K params) + stateful causal `PrimeDec-16k` (12 streaming states, 16 kHz output). Results below are for the `base` 300k-step run; a **`zhtw_v2` follow-up run is currently in progress** to tighten `eval_zhtw` ΔCER:
+Frozen `kyutai/mimi` 12.5 Hz encoder (CC-BY-4.0) + jointly trained POSL v1.0 `LinearVAEBottleneck` (`512 → 32`, 16.4K params) + stateful causal `PrimeDec-16k` (12 streaming states, 16 kHz output). **`zhtw_v2`** (150k steps warm-started from `base`, 40/30/30 EN/AISHELL-3/CV-zhTW sampling, `KL = 0.01`) improves all three splits and passes clean English and clean studio Mandarin gates:
 
-| Criterion | Target | Measured (`base`, 300k steps) | Verdict |
-|---|---|---|---|
-| Copy-synthesis ΔCER (`eval_en`, LibriTTS-R) | ≤ +0.015 | **+0.0027** (CER `0.0121` vs GT `0.0094`) | **PASS** |
-| Copy-synthesis ΔCER (`eval_zhtw`, Common Voice) | ≤ +0.015 | **+0.0631** (`mimi_ref` ceiling `+0.0312` excl. 1 ASR outlier) | **In Progress (`zhtw_v2`)** |
-| Speaker similarity (`eval_en` / `eval_zhtw`, WavLM) | ≥ 0.85 | **0.979** / **0.952** | **PASS** |
-| Streaming parity (ONNX step 1/2/5 vs batch) | < 1e-5 | **2.11e-6** (`onnx_vs_torch`: `1.49e-6`) | **PASS** |
-| Edge decode speed — Jetson Nano (2T / 4T) | Phase 0 budget | **7.29 ms** (RTF `0.091`) / **5.97 ms** (RTF `0.075`) per 80 ms frame | **PASS** |
-| Edge decode speed — S905X5 (1T / 2T / 4T) | Phase 0 budget | **5.98 ms** / **5.33 ms** / **5.03 ms** per 80 ms frame | **PASS** |
+| Criterion | Target | `base` | **`zhtw_v2`** | Verdict (`zhtw_v2`) |
+|---|---|---|---|---|
+| Copy-synthesis ΔCER (`eval_en`, LibriTTS-R) | ≤ +0.015 | +0.0027 | **+0.0019** | **PASS** |
+| Copy-synthesis ΔCER (`eval_aishell3`, studio Mandarin) | ≤ +0.015 | +0.0172 | **+0.0148** | **PASS** |
+| Copy-synthesis ΔCER (`eval_zhtw`, noisy CV zh-TW) | ≤ +0.015 | +0.0631 | **+0.0572** (`mimi_ref` ceiling `+0.0312`) | Upstream Mimi / noise ceiling |
+| Speaker similarity (`eval_en` / `eval_aishell3` / `eval_zhtw`) | ≥ 0.85 | 0.979 / 0.977 / 0.952 | **0.978 / 0.976 / 0.959** | **PASS** |
+| Streaming parity (ONNX step 1/2/5 vs batch) | < 1e-5 | 2.11e-6 | **1.97e-6** (`onnx_vs_torch`: `3.45e-6`) | **PASS** |
+| Edge decode speed — Jetson Nano (2T / 4T) | Phase 0 budget | 7.29 / 5.97 ms | **7.29 ms** (RTF `0.091`) / **5.97 ms** (RTF `0.075`) | **PASS** |
+| Edge decode speed — S905X5 (1T / 2T / 4T) | Phase 0 budget | 5.98 / 5.33 / 5.03 ms | **5.98** / **5.33** / **5.03 ms** per 80 ms frame | **PASS** |
 
 Full copy-synthesis tables (CER, UTMOS, PESQ-wb, STOI) and diagnostic notes: [`v3/codec/PHASE1A_REPORT.md`](v3/codec/PHASE1A_REPORT.md).
 

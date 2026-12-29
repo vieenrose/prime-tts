@@ -28,14 +28,18 @@ from transformers import AutoFeatureExtractor, AutoModelForAudioXVector, pipelin
 
 from primedec import LinearVAEBottleneck, build
 
-ASR = {"eval_zhtw": ("MediaTek-Research/Breeze-ASR-25", "chinese"), "eval_en": ("openai/whisper-large-v3", "english")}
+ASR = {
+    "eval_zhtw": ("MediaTek-Research/Breeze-ASR-25", "chinese"),
+    "eval_aishell3": ("MediaTek-Research/Breeze-ASR-25", "chinese"),
+    "eval_en": ("openai/whisper-large-v3", "english"),
+}
 SV = "microsoft/wavlm-base-plus-sv"
 T2S = OpenCC("t2s")
 
 
 def norm(text, split):
     text = unicodedata.normalize("NFKC", text).lower()
-    if split == "eval_zhtw":
+    if split in ("eval_zhtw", "eval_aishell3"):
         return "".join(c for c in T2S.convert(text) if c.isalnum())
     return " ".join(re.sub(r"[^a-z0-9' ]", " ", text).split())
 
@@ -65,6 +69,8 @@ class EvalAudio:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--manifest-root", default="/media/big-disk-2/primetts-v3/codec/manifest", type=Path)
+    ap.add_argument("--extra-manifest-root", default="~/primetts-v3-codec-runs/manifests", type=Path)
+    ap.add_argument("--splits", nargs="+", default=["eval_zhtw", "eval_en"])
     ap.add_argument("--out", required=True, type=Path)
     ap.add_argument("--ckpt", type=Path)
     ap.add_argument("--limit", type=int, default=0)
@@ -86,8 +92,12 @@ def main():
     sv = AutoModelForAudioXVector.from_pretrained(SV).eval().cuda()
     utmos = torch.hub.load("tarepan/SpeechMOS:v1.2.0", "utmos22_strong", trust_repo=True).eval().cuda()
     results = {}
-    for split, (asr_id, lang) in ASR.items():
-        rows = [json.loads(x) for x in open(a.manifest_root / f"{split}.jsonl", encoding="utf-8")]
+    for split in a.splits:
+        asr_id, lang = ASR[split]
+        mpath = a.manifest_root / f"{split}.jsonl"
+        if not mpath.exists():
+            mpath = a.extra_manifest_root.expanduser() / f"{split}.jsonl"
+        rows = [json.loads(x) for x in open(mpath, encoding="utf-8")]
         rows = rows[:a.limit] if a.limit else rows
         audio = EvalAudio(rows)
         wavs = {}
