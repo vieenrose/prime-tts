@@ -1,178 +1,147 @@
-# PrimeTTS v2.1 on the Jetson Nano
+# PrimeTTS v3 (`PrimeCALM-16k`)
 
-A C/CUDA inference runtime for **PrimeTTS v2.1** (`v21_mbistft_16k`, 37.9M parameters, zh-TW +
-English, 16 kHz) on the original **Jetson Nano** (Tegra X1: 4× Cortex-A57, 128-core Maxwell `sm_53`,
-4 GB shared RAM).
+**PrimeTTS v3** is a lightweight, **Apache-2.0** causal streaming Text-to-Speech (TTS) architecture for bilingual **Taiwan Mandarin (`zh-TW`) + English** synthesis at **16 kHz**, designed to run in real time on edge ARM CPUs (**Jetson Nano**, **Amlogic S905X5**, and **DGX Spark**).
 
-**Live demo:** [huggingface.co/spaces/Luigi/PrimeTTS-Nano](https://huggingface.co/spaces/Luigi/PrimeTTS-Nano)
-— type text and hear it synthesized on a Jetson Nano, streamed back as it is produced.
+> Looking for the legacy **PrimeTTS v2.1** Jetson Nano C/CUDA runtime? See the [`custom-runtime`](https://github.com/vieenrose/prime-tts/tree/custom-runtime) branch.
 
-- Pure **C (gnu11) + CUDA + pthreads** at runtime — no PyTorch, ONNX Runtime or TensorRT.
-- **Bit-faithful:** every waveform stays inside the reference parity envelope (SNDR ≥ 60 dB; 70.09 dB
-  on the reference utterance).
-- **Real-time at 8 concurrent requests on one CPU core.**
-- **OpenAI TTS API compatible** (`POST /v1/audio/speech`, streaming) — works as the TTS backend of
-  [Hugging Face speech-to-speech](https://github.com/huggingface/speech-to-speech) voice bots
-  ([details](#openai-tts-api-compatibility)).
+## Design Targets
 
-## Performance
+- **16 kHz causal streaming** at a **12.5 Hz** latent frame rate (80 ms per frame) with low time-to-first-audio (TTFA) and < 180 MB peak RSS.
+- **Edge CPU-first**: runs via ONNX Runtime (`numpy` + `onnxruntime` or C API) with no PyTorch, `transformers`, `g2pW`, or `espeak-ng` at inference time.
+- **Bilingual `zh-TW` + English**: Taiwan-standard Bopomofo polyphone disambiguation, mixed-language text normalization, and English out-of-vocabulary G2P in a < 2.2M-parameter frontend.
+- **Open licensing**: Apache-2.0 source code and trained weights under `v3/` and `v3_phase0/`, with CC-BY-4.0 attribution for the frozen `kyutai/mimi` training encoder.
 
-Measured on a Jetson Nano, one CPU core for TTS, reference utterance T81 (3.62 s of audio):
+## Architecture
 
-| scenario | wall time | realtime factor |
-|---|---|---|
-| 1 request | 0.50 s | 7.2× |
-| 4 concurrent requests (4 CPU cores) | 1.78 s | 8.1× aggregate |
-| 8 concurrent requests, server mode | 3.2 s | 9.1× aggregate |
+`PrimeCALM-16k` (~31.7M total parameters in the `primary` configuration) separates text-to-phoneme conversion, autoregressive continuous latent generation, and causal streaming waveform decoding:
 
-**Time to first audio** with 8 concurrent calls on one core (server mode, streaming):
-
-| calls | 3.6 s sentence each | short clause each (0.9 s) |
-|---|---|---|
-| all 8 start at the same instant | 1.37 s median | 0.85 s median |
-| arriving at random, ~0.5 s apart | 0.52 s median, 0.80 s max | 0.17 s median, 0.41 s max |
-
-Single request through the text gateway: first audio 0.44 s for a short sentence, 1.45 s for a
-58-character paragraph.
-
-Against the starting point of this runtime, 4-request latency improved **5.8×** (10.3 s → 1.78 s) and
-single-request latency **7.2×** (3.86 s → 0.54 s).
-
-![Wall time of 4 concurrent requests across the optimization work](docs/latency-session.svg)
-
-## How it works
-
-- **Graph interpreter** (`pt_v21_host.c`): executes the model's 4066 nodes (41 op kinds) from tables
-  generated from the ONNX export, with NEON elementwise ops, table-based activations and fused
-  epilogues.
-- **GPU kernels** (`pt_v21_cuda.cu`): implicit-GEMM convolution and transposed convolution with
-  register-tiled, coalesced staging; weights uploaded once and shared by all streams.
-- **Concurrency:** each request has its own context, CUDA stream and device arena; waiting threads
-  sleep only when another stream needs the CPU.
-- **Low CPU overhead per request:** tensor buffers are recycled from a per-worker pool (no page
-  faults after warm-up), contiguous slices are zero-copy views, and table activations are vectorized
-  — the host side is the bottleneck when TTS runs on a single core.
-- **Streaming decoder:** the text encoder runs once per request; the decoder runs on overlapping
-  windows (overlap-save), so audio starts early while remaining identical to a single full
-  synthesis (max deviation 9e-8).
-
-## Repository layout
-
-```
-runtime/v21/src/      runtime: interpreter, CUDA kernels, drivers, server
-runtime/v21/gen/      generated graph tables (do not edit; `make ... gen`)
-server/tts_gateway.py text gateway: zh-TW/en frontend (g2pw + g2p_en) -> Nano server
-demo/                 web demo (Hugging Face Space)
-docs/server.md        server protocol, setup, latency
-tools/                ONNX export and graph-table generation
-tests/                golden cases and the per-node parity gate
-bench/, .auto/        benchmarks and the measurement harness
+```text
+Raw text (zh-TW + English)
+  │
+  ▼
+┌─────────────────────────────────────────────────────────────────┐
+│  prime-g2p-tw   (Apache-2.0, 2.04M params, FP32 / INT8 ONNX)    │
+│  Text norm + PolyNet (1.60M) + OOVNet (0.45M) + CMUdict         │
+└───────────────────────────────┬─────────────────────────────────┘
+                                │ phone IDs (Bopomofo + ARPAbet)
+                                ▼
+┌─────────────────────────────────────────────────────────────────┐
+│  Acoustic Backbone + LSD Head   (Phase 2 — planned)             │
+│  Causal AR transformer + monotonic pointer + 1–2 step LSD head  │
+│  12.5 Hz continuous 32-d latent stream (80 ms / frame)          │
+└───────────────────────────────┬─────────────────────────────────┘
+                                │ 32-d continuous latents (12.5 Hz)
+                                │ (target latents from frozen kyutai/mimi
+                                │  512-d encoder -> 512->32 LinearVAE)
+                                ▼
+┌─────────────────────────────────────────────────────────────────┐
+│  PrimeDec-16k   (Apache-2.0, 3.46M params, stateful ONNX)       │
+│  Causal streaming decoder (12 states) -> 16 kHz PCM waveform    │
+└─────────────────────────────────────────────────────────────────┘
 ```
 
-## Quick start
+## Roadmap & Status
 
-**1. Prepare the model** (on a workstation). Place the model at
-`model/v21_mbistft_16k/primetts_v21_3voice.onnx`, then:
+| Phase | Component | Status | Report |
+|---|---|---|---|
+| **Phase 0** | `PrimeCALM-16k` untrained speed skeleton & edge CPU benchmark | **PASS (GO)** | [`v3_phase0/PHASE0_BENCHMARK_REPORT.md`](v3_phase0/PHASE0_BENCHMARK_REPORT.md) |
+| **Phase 1A** | `PrimeDec-16k` causal 16 kHz decoder (`kyutai/mimi` + `512→32` VAE) | **In Progress** (`base` done; `zhtw_v2` follow-up running) | [`v3/codec/PHASE1A_REPORT.md`](v3/codec/PHASE1A_REPORT.md) |
+| **Phase 1B** | `prime-g2p-tw` bilingual `zh-TW` + English G2P frontend | **PASS** | [`v3/g2p/PHASE1B_REPORT.md`](v3/g2p/PHASE1B_REPORT.md) |
+| **Phase 2** | `PrimeCALM-16k` acoustic model + LSD head training | **Planned** (pending Phase 1A `zhtw_v2` gate) | — |
+
+---
+
+## Verified Benchmarks & Metrics
+
+### Phase 0 — End-to-End Speed Skeleton (`PrimeCALM-16k` `primary`, 31.7M params)
+
+Untrained exact-shape streaming pipeline (`v3_phase0/runner.c` on ONNX Runtime C API, clause-chunked, 1 LSD step, worst case across short/medium/long bilingual utterances):
+
+| Target Hardware | Metric | Target | Measured (`primary` FP32) | Verdict |
+|---|---|---:|---:|---|
+| Jetson Nano (4× A57) | RTF (2T / 4T) | ≤ 0.65 / ≤ 0.40 | **0.400** / **0.332** | **PASS** |
+| Jetson Nano (4× A57) | TTFA (2T / 4T) | ≤ 250 ms | **130 ms** / **86 ms** | **PASS** |
+| Amlogic S905X5 (4× A510) | 4 concurrent 1T streams | Real-time | **RTF 0.60–0.70**, 183 MB RSS | **PASS** |
+| DGX Spark (Cortex-X925) | RTF (1T / 4T) | ≤ 0.20 / ≤ 0.08 | **0.059** / **0.040** | **PASS** |
+| DGX Spark (Cortex-X925) | TTFA / Peak RSS | ≤ 80 ms / ≤ 180 MB | **18 ms** / **168 MB** | **PASS** |
+
+Full protocol, INT8 results, and v2.1 comparisons: [`v3_phase0/PHASE0_BENCHMARK_REPORT.md`](v3_phase0/PHASE0_BENCHMARK_REPORT.md) and [`v3_phase0/README.md`](v3_phase0/README.md).
+
+### Phase 1A — Causal Audio Decoder (`PrimeDec-16k`, 3.46M params)
+
+Frozen `kyutai/mimi` 12.5 Hz encoder (CC-BY-4.0) + jointly trained Apache-2.0 `LinearVAEBottleneck` (`512 → 32`, 16.4K params) + stateful causal `PrimeDec-16k` (12 streaming states, 16 kHz output). Results below are for the `base` 300k-step run; a **`zhtw_v2` follow-up run is currently in progress** to tighten `eval_zhtw` ΔCER:
+
+| Criterion | Target | Measured (`base`, 300k steps) | Verdict |
+|---|---|---|---|
+| Copy-synthesis ΔCER (`eval_en`, LibriTTS-R) | ≤ +0.015 | **+0.0027** (CER `0.0121` vs GT `0.0094`) | **PASS** |
+| Copy-synthesis ΔCER (`eval_zhtw`, Common Voice) | ≤ +0.015 | **+0.0631** (`mimi_ref` ceiling `+0.0312` excl. 1 ASR outlier) | **In Progress (`zhtw_v2`)** |
+| Speaker similarity (`eval_en` / `eval_zhtw`, WavLM) | ≥ 0.85 | **0.979** / **0.952** | **PASS** |
+| Streaming parity (ONNX step 1/2/5 vs batch) | < 1e-5 | **2.11e-6** (`onnx_vs_torch`: `1.49e-6`) | **PASS** |
+| Edge decode speed — Jetson Nano (2T / 4T) | Phase 0 budget | **7.29 ms** (RTF `0.091`) / **5.97 ms** (RTF `0.075`) per 80 ms frame | **PASS** |
+| Edge decode speed — S905X5 (1T / 2T / 4T) | Phase 0 budget | **5.98 ms** / **5.33 ms** / **5.03 ms** per 80 ms frame | **PASS** |
+
+Full copy-synthesis tables (CER, UTMOS, PESQ-wb, STOI) and diagnostic notes: [`v3/codec/PHASE1A_REPORT.md`](v3/codec/PHASE1A_REPORT.md).
+
+### Phase 1B — Bilingual G2P Frontend (`prime-g2p-tw`, 2.04M params)
+
+Pure `numpy` + `onnxruntime` frontend (`PolyNet` 1.60M + `OOVNet` 0.45M; **8.23 MB FP32 / 2.22 MB INT8**):
+
+| Metric / Suite | `prime-g2p-tw` v2 (FP32) | `prime-g2p-tw` v2 (INT8) | v2.1 Baseline (`g2pw_int8+tw` / `g2p_en`) |
+|---|---:|---:|---:|
+| `tw_polyphones_300` (339 frozen targets) | **98.23%** (333/339) | **98.23%** (333/339) | 95.87% (325/339) |
+| `tw_confirm_120` (126 hard contextual targets) | **92.86%** (117/126) | **92.86%** (117/126) | 98.41% (124/126) |
+| CMUdict held-out OOV PER (6,389 words) | **10.00%** (7.64% no-stress) | **10.02%** (7.67% no-stress) | 10.67% (8.71% no-stress) |
+| Jetson Nano latency (2T, short / med / long) | **9.44 / 19.11 / 40.47 ms** | 9.60 / 21.58 / 46.95 ms | > 200 ms (`g2pW`) |
+| Amlogic S905X5 latency (2T, short / med / long) | 7.60 / 15.00 / **31.48 ms** | **7.20 / 14.81** / 31.77 ms | > 200 ms (`g2pW`) |
+
+Full evaluation breakdown and edge latency tables: [`v3/g2p/PHASE1B_REPORT.md`](v3/g2p/PHASE1B_REPORT.md).
+
+---
+
+## Repository Structure
+
+This branch (`v3`) is based on `custom-runtime` and adds all PrimeTTS v3 components under `v3/` and `v3_phase0/`, keeping legacy v2.1 files untouched:
+
+```text
+v3/                         # PrimeTTS v3 (Apache-2.0)
+├── LICENSE                 # Apache License 2.0
+├── NOTICE                  # Copyright & third-party attributions (incl. kyutai/mimi CC-BY-4.0)
+├── THIRD_PARTY_NOTICES.md  # Pretrained model & evaluation tool notices
+├── README.md               # v3 directory guide
+├── codec/                  # Phase 1A: PrimeDec-16k, LinearVAEBottleneck, Mimi wrapper, train/eval/export
+├── g2p/                    # Phase 1B: prime-g2p-tw frontend, data builders, training, tests, benchmarks
+└── eval/                   # Frozen G2P evaluation sets (eval_v3_60, tw_polyphones_300, tw_confirm_120, eval_big)
+
+v3_phase0/                  # Phase 0 untrained speed skeleton (Apache-2.0)
+├── PHASE0_BENCHMARK_REPORT.md
+├── runner.c                # C streaming benchmark runner (ONNX Runtime C API)
+├── gen_models.py           # Exact-shape ONNX graph builder
+└── results/                # Raw JSONL benchmark logs (Nano, S905X5, Spark)
+
+# Legacy PrimeTTS v2.1 (POSL 1.0, inherited from custom-runtime)
+runtime/, server/, demo/, tools/, tests/, docs/, LICENSE
+```
+
+## Quickstart
+
+### Run `prime-g2p-tw` Unit Tests
+
+Requires only Python 3 (stdlib) for the frontend text normalization, sandhi, and lexicon tests:
 
 ```bash
-.venv/bin/python tools/export_v21.py        # -> build/v21.ptk
-make -f runtime/v21/Makefile gen            # graph tables
+python3 -m unittest discover -s v3/g2p/tests -v
 ```
 
-**2. Build on the Nano** (gcc 8, CUDA 10, no root needed):
+### Explore Scripts & Reports
 
-```bash
-make -f runtime/v21/Makefile nano par serve
-```
+- **Phase 0 speed skeleton**: see [`v3_phase0/README.md`](v3_phase0/README.md) to build the C runner (`runner.c`), generate exact-shape ONNX graphs (`gen_models.py`), and reproduce edge benchmarks.
+- **Phase 1A codec (`PrimeDec-16k`)**: see [`v3/codec/primedec.py`](v3/codec/primedec.py), [`v3/codec/train.py`](v3/codec/train.py), [`v3/codec/export_onnx.py`](v3/codec/export_onnx.py), and [`v3/codec/PHASE1A_REPORT.md`](v3/codec/PHASE1A_REPORT.md).
+- **Phase 1B G2P (`prime-g2p-tw`)**: see [`v3/g2p/frontend.py`](v3/g2p/frontend.py), [`v3/g2p/models.py`](v3/g2p/models.py), [`v3/g2p/DATA_PROVENANCE.md`](v3/g2p/DATA_PROVENANCE.md), and [`v3/g2p/PHASE1B_REPORT.md`](v3/g2p/PHASE1B_REPORT.md).
 
-**3. Run:**
+## Licensing & Attribution
 
-```bash
-# one request, checked against the golden waveform
-./build/pt_v21_nano --container build/v21.ptk --case tests/golden_v21/T81
-# 8 concurrent requests
-./build/pt_v21_par  --container build/v21.ptk --case tests/golden_v21/T81
-# server: 8 warm workers on port 8090
-./build/pt_v21_serve --container build/v21.ptk --port 8090
-```
-
-**4. Text API** (on any host with Python; setup in [`docs/server.md`](docs/server.md)):
-
-```bash
-server/.venv-gateway/bin/python server/tts_gateway.py --nano http://<nano>:8090 --port 8091
-
-curl -X POST http://localhost:8091/v1/audio/speech -H 'Content-Type: application/json' \
-  -d '{"input": "您好，歡迎使用語音助理。", "voice": "0", "response_format": "wav"}' -o out.wav
-```
-
-See [OpenAI TTS API compatibility](#openai-tts-api-compatibility) to use it from a voice bot.
-
-## OpenAI TTS API compatibility
-
-The text gateway (`server/tts_gateway.py`) implements the **OpenAI text-to-speech API**, so any
-OpenAI-compatible TTS client can use it unchanged — including the
-[Hugging Face speech-to-speech](https://github.com/huggingface/speech-to-speech) voice-bot
-framework (`--tts openai` backend). Point clients at the gateway (port 8091), not at the Nano
-server directly.
-
-| endpoint | supported |
-|---|---|
-| `POST /v1/audio/speech` | `model` (any string), `input` (zh-TW / English text), `voice` (`"0"`, `"1"`, `"2"`), `response_format` (`pcm`, `wav`), `speed` (0.25–4), `stream_format: "audio"` |
-| `GET /v1/audio/voices` | `{"voices": ["0", "1", "2"]}` |
-| `GET /health` | gateway and Nano status |
-
-Output is 16-bit mono PCM at **16 kHz**. With `pcm`, audio streams as it is synthesized (chunked
-HTTP). Not supported: `mp3`/`opus`/`aac`/`flac`, `instructions`, and the vLLM `stream: true`
-extension. No API key is required (any `Authorization` header is ignored).
-
-**Using it in a Hugging Face speech-to-speech voice bot:**
-
-```bash
-speech-to-speech local \
-  --tts openai \
-  --openai_tts_base_url http://<gateway-host>:8091/v1 \
-  --openai_tts_model primetts-v21 \
-  --openai_tts_voice 0 \
-  --openai_tts_response_format pcm \
-  --openai_tts_sample_rate 16000
-```
-
-Keep `--openai_tts_stream` at its default (`false`). The startup "Warmup" request of
-speech-to-speech is answered normally. Each LLM text chunk becomes one request and is streamed back
-as it is synthesized.
-
-## Configuration
-
-| option | default | effect |
-|---|---|---|
-| `--parallel N` / `--workers N` | 8 | concurrent requests (driver / server) |
-| `--no-cuda` | off | CPU-only path |
-| `--keepwarm SEC` | 30 | keep the GPU clock up between requests (server) |
-| `PT_V21_CPUS` | one core | `all`, or a list such as `2,3` |
-| `PT_V21_WAIT_US` | 200 | GPU wait poll interval; `0` = driver wait |
-| `PT_V21_STREAM_WIN`, `PT_V21_STREAM_CTX` | 48, 16 | streaming window / context, in frames |
-| `PT_V21_POOL_MB` | 32 | per-worker tensor buffer pool; `0` disables |
-
-Two CPU cores are recommended when short utterances must stay real-time under full load.
-
-## Quality and testing
-
-- `.auto/checks.sh` — integrity manifest of model, goldens and gate, plus SNDR ≥ 60 dB on the Nano
-  (GPU and CPU paths).
-- `tests/v21_parity_c.py --from-dumps <dir>` — per-node comparison against the reference
-  (4010 nodes, 0 over tolerance).
-- `demo/test/playback_e2e.mjs` — checks that the demo player renders exactly the delivered samples.
-
-Parity runs use `noise_scale = 0`; sampling noise is not implemented yet.
-
-## Known limitations
-
-- `noise_scale` has no effect (output is deterministic).
-- Output formats: `pcm` and `wav` only.
-- The Nano exposes one SM; scaling beyond ~8 concurrent requests would need fp16 (half2) compute.
-
-## Further reading
-
-- [`docs/server.md`](docs/server.md) — server and gateway protocol
-- `.auto/ideas.md` — optimization notes and measurements
-- `bench/gpu/RESULTS.md` — Nano GPU roofline
+- **PrimeTTS v3 (`v3/` and `v3_phase0/`)**: Licensed under the **Apache License, Version 2.0** — see [`v3/LICENSE`](v3/LICENSE).
+- **Third-Party Attributions**: See [`v3/NOTICE`](v3/NOTICE), [`v3/THIRD_PARTY_NOTICES.md`](v3/THIRD_PARTY_NOTICES.md), and [`v3/g2p/THIRD_PARTY_NOTICES.md`](v3/g2p/THIRD_PARTY_NOTICES.md).
+  - **`kyutai/mimi`** ([Hugging Face](https://huggingface.co/kyutai/mimi)): Licensed under **CC-BY-4.0** by Kyutai (Défossez et al., *Moshi: a speech-text foundation model for real-time dialogue*, 2024). Used strictly as a frozen 12.5 Hz training encoder and copy-synthesis reference ceiling.
+  - **`prime-g2p-tw` bundled data**: CMU Pronouncing Dictionary (BSD-2-Clause), OpenCC character mappings (Apache-2.0), and Unicode Unihan readings (Unicode License v3).
+- **Legacy PrimeTTS v2.1 files** (outside `v3/` and `v3_phase0/`, and on the `custom-runtime` branch): Governed by the **Prime Open-Source License (POSL) 1.0** — see [`LICENSE`](LICENSE).
