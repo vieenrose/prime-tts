@@ -1,4 +1,4 @@
-"""Dependency-free text normalizer for zh-TW + English entities (Apache-2.0).
+"""Dependency-free text normalizer for zh-TW + English entities (POSL v1.0).
 
 Entity behaviour follows the project's PrimeTTS v2 text_norm.py, without inflect/cn2an.
 Inline overrides "[...]" are never touched.

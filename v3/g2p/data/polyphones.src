@@ -1,4 +1,4 @@
-# Hand-authored Taiwan Mandarin polyphone table (Apache-2.0). No dictionary was copied.
+# Hand-authored Taiwan Mandarin polyphone table (POSL v1.0). No dictionary was copied.
 # char | reading | locked words (the char takes this reading in them) | other usages (training prompts only)
 # The first reading of a char is its default.
 和|ㄏㄢˋ||我和你 爸爸和媽媽 咖啡和茶 和朋友聊天 和客戶開會 價格和品質 高雄和台南

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-Prime-Open-Source-1.0
 # On-the-fly kyutai/mimi training -> ONNX export -> copy-synthesis evaluation.
 # Writes only to $RUN_ROOT (~/primetts-v3-codec-runs on /); reads datasets/manifests read-only from big-disk-2.
 #   systemd-run --user --unit=primetts-v3-p1a-codec -p Restart=on-failure -p RestartSec=60 \

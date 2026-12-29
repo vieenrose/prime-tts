@@ -1,8 +1,8 @@
 PrimeTTS v3
-Copyright 2026 PrimeTTS Contributors
+Copyright (c) 2026 Luigi LIU
 
 This product includes software developed as part of PrimeTTS v3, licensed
-under the Apache License, Version 2.0 (see LICENSE / v3/LICENSE).
+under the Prime Open-Source License (POSL) v1.0 (see LICENSE / v3/LICENSE).
 
 ===========================================================================
 Third-Party Attributions
@@ -15,7 +15,7 @@ Third-Party Attributions
    model for real-time dialogue", 2024).
    Usage: Frozen 12.5 Hz audio encoder weights used during Phase 1A and
    Phase 2 training to extract 512-dimensional continuous latents
-   compressed through PrimeTTS v3's Apache-2.0 linear VAE bottleneck
+   compressed through PrimeTTS v3's POSL v1.0 linear VAE bottleneck
    (512 -> 32), and as the upstream 32-codebook copy-synthesis reference.
    No modifications are made to the distributed kyutai/mimi weights.
 

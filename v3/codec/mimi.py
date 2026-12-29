@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-Prime-Open-Source-1.0
 """Frozen open Kyutai Mimi (kyutai/mimi, 24 kHz <-> 512-d continuous latents at 12.5 Hz).
 
 Weights: CC-BY-4.0, Kyutai (see ../THIRD_PARTY_NOTICES.md). Code: Apache-2.0 (Hugging Face transformers).

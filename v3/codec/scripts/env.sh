@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-Prime-Open-Source-1.0
 # Sourced by every Phase 1A job on the AI workstation.
 # Datasets & caches are read-only on big-disk-2; checkpoints & logs stay under $RUN_ROOT on /.
 export DATA_ROOT=/media/big-disk-2/primetts-v3/codec

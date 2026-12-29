@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-Prime-Open-Source-1.0
 # End-to-end smoke test on open kyutai/mimi (on-the-fly) + LinearVAEBottleneck + PrimeDec-16k.
 set -euo pipefail
 source "$(dirname "$0")/env.sh"

@@ -2,7 +2,7 @@
 
 ## 1. Summary & Gate Verdict
 
-- **Architecture**: Frozen open `kyutai/mimi` encoder (CC-BY-4.0, 24 kHz → 512-d continuous latents at 12.5 Hz) + jointly trained Apache-2.0 `LinearVAEBottleneck` (`512 → 32`, **16,448 params**) + causal `PrimeDec-16k` (**3,455,752 params**, 12 streaming states, 16 kHz output, exact Phase 0 `dec.onnx` I/O contract).
+- **Architecture**: Frozen open `kyutai/mimi` encoder (CC-BY-4.0, 24 kHz → 512-d continuous latents at 12.5 Hz) + jointly trained POSL v1.0 `LinearVAEBottleneck` (`512 → 32`, **16,448 params**) + causal `PrimeDec-16k` (**3,455,752 params**, 12 streaming states, 16 kHz output, exact Phase 0 `dec.onnx` I/O contract).
 - **Training**: 300,000 steps (batch 32, 16+8 frame crops, Vocos MPD+MRD discriminators from step 20k, KL warmup `0 → 0.05` over 10k steps, bf16, EMA) on a single GPU using on-the-fly `kyutai/mimi` encoding (0 GB latent cache).
 - **Datasets**: 327.0 h train (`LibriTTS-R` 228.3 h / 1,146 spk, `AISHELL-3` 85.6 h / 218 spk, `Common Voice zh-TW` 13.1 h / 1,397 spk); speaker-disjoint `dev` (9.0 h), `eval_en` (200 utts, 37 spk), `eval_zhtw` (200 utts, 85 spk).
 

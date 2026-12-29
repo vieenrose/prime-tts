@@ -6,7 +6,7 @@
 
 | Criterion | Target | Result (`models_v2`) | Status |
 |---|---|---|---|
-| License hygiene | Apache-2.0, 0 GPL / BY-ND / BY-SA | Apache-2.0 code & weights; Unihan (Unicode v3), OpenCC (Apache-2.0), CMUdict (BSD-2-Clause); runtime `numpy` + `onnxruntime` only | **PASS** |
+| License hygiene | Clean permissive deps, 0 GPL / BY-ND / BY-SA | POSL v1.0 code & weights; Unihan (Unicode v3), OpenCC (Apache-2.0), CMUdict (BSD-2-Clause); runtime `numpy` + `onnxruntime` only | **PASS** |
 | Model size | ≤ 2.2 M params | **2,043,211** params (`poly`: 1,597,061 + `oov`: 446,150) | **PASS** |
 | Taiwan polyphone accuracy | ≥ 98 % | **98.23 %** (333 / 339) on frozen `tw_polyphones_300` (FP32 & INT8 identical) | **PASS** |
 | Frozen test set | 60 sentences + ≥ 300 polyphones | `eval_v3_60` (60 sents, 0 unknown), `tw_polyphones_300` (339 targets), `tw_confirm_120` (126 hard contextual targets), `eval_big` (36 sents, 0 unknown) | **PASS** |

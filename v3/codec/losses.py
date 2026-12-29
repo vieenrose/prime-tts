@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-Prime-Open-Source-1.0
 """Reconstruction losses and discriminators (MPD, MSD, MRD), HiFi-GAN / Vocos recipe at 16 kHz."""
 import torch
 import torch.nn.functional as F

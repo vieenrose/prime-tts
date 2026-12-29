@@ -1,6 +1,6 @@
 # PrimeTTS v3 (`PrimeCALM-16k`)
 
-**PrimeTTS v3** is a lightweight, **Apache-2.0** causal streaming Text-to-Speech (TTS) architecture for bilingual **Taiwan Mandarin (`zh-TW`) + English** synthesis at **16 kHz**, designed to run in real time on edge ARM CPUs (**Jetson Nano**, **Amlogic S905X5**, and **DGX Spark**).
+**PrimeTTS v3** is a lightweight, causal streaming Text-to-Speech (TTS) architecture for bilingual **Taiwan Mandarin (`zh-TW`) + English** synthesis at **16 kHz**, designed to run in real time on edge ARM CPUs (**Jetson Nano**, **Amlogic S905X5**, and **DGX Spark**), licensed under the **Prime Open-Source License (POSL) v1.0**.
 
 > Looking for PrimeTTS v2.1 (POSL 1.0)? It lives on the [`custom-runtime`](https://github.com/vieenrose/prime-tts/tree/custom-runtime) branch.
 
@@ -9,7 +9,7 @@
 - **16 kHz causal streaming** at a **12.5 Hz** latent frame rate (80 ms per frame) with low time-to-first-audio (TTFA) and < 180 MB peak RSS.
 - **Edge CPU-first**: runs via ONNX Runtime (`numpy` + `onnxruntime` or C API) with no PyTorch, `transformers`, `g2pW`, or `espeak-ng` at inference time.
 - **Bilingual `zh-TW` + English**: Taiwan-standard Bopomofo polyphone disambiguation, mixed-language text normalization, and English out-of-vocabulary G2P in a < 2.2M-parameter frontend.
-- **Open licensing**: Apache-2.0 source code and trained weights under `v3/` and `v3_phase0/`, with CC-BY-4.0 attribution for the frozen `kyutai/mimi` training encoder.
+- **Clear licensing**: Source code and trained weights under the **Prime Open-Source License (POSL) v1.0** (free for non-commercial, research, evaluation, educational, and commercial use below USD 1B annual revenue), with **CC-BY-4.0** attribution for the frozen `kyutai/mimi` training encoder.
 
 ## Architecture
 
@@ -19,7 +19,7 @@
 flowchart LR
     T(["Raw Text\n(zh-TW + English)"])
 
-    subgraph FE["Phase 1B: prime-g2p-tw (2.04M, Apache-2.0)"]
+    subgraph FE["Phase 1B: prime-g2p-tw (2.04M, POSL v1.0)"]
         direction TB
         N["Text Normalization\n& Sandhi Rules"]
         P["PolyNet (1.60M)\nzh-TW Bopomofo"]
@@ -35,7 +35,7 @@ flowchart LR
         AR --> LSD
     end
 
-    subgraph DEC["Phase 1A: Causal Audio Codec (Apache-2.0)"]
+    subgraph DEC["Phase 1A: Causal Audio Codec (POSL v1.0)"]
         direction TB
         D["PrimeDec-16k (3.46M)\nStateful ONNX (12 states)"]
         M["Training Target:\nFrozen kyutai/mimi (CC-BY-4.0)\n512-d -> LinearVAE (32-d)"]
@@ -92,7 +92,7 @@ Full protocol, INT8 results, and v2.1 comparisons: [`v3_phase0/PHASE0_BENCHMARK_
 
 ### Phase 1A — Causal Audio Decoder (`PrimeDec-16k`, 3.46M params)
 
-Frozen `kyutai/mimi` 12.5 Hz encoder (CC-BY-4.0) + jointly trained Apache-2.0 `LinearVAEBottleneck` (`512 → 32`, 16.4K params) + stateful causal `PrimeDec-16k` (12 streaming states, 16 kHz output). Results below are for the `base` 300k-step run; a **`zhtw_v2` follow-up run is currently in progress** to tighten `eval_zhtw` ΔCER:
+Frozen `kyutai/mimi` 12.5 Hz encoder (CC-BY-4.0) + jointly trained POSL v1.0 `LinearVAEBottleneck` (`512 → 32`, 16.4K params) + stateful causal `PrimeDec-16k` (12 streaming states, 16 kHz output). Results below are for the `base` 300k-step run; a **`zhtw_v2` follow-up run is currently in progress** to tighten `eval_zhtw` ΔCER:
 
 | Criterion | Target | Measured (`base`, 300k steps) | Verdict |
 |---|---|---|---|
@@ -124,12 +124,12 @@ Full evaluation breakdown and edge latency tables: [`v3/g2p/PHASE1B_REPORT.md`](
 ## Repository Structure
 
 ```text
-LICENSE                     # Apache License 2.0
+LICENSE                     # Prime Open-Source License (POSL) v1.0
 NOTICE                      # Copyright & third-party attributions (incl. kyutai/mimi CC-BY-4.0)
 README.md                   # Project overview, architecture, and benchmarks
 
 v3/                         # PrimeTTS v3 source code, eval sets, and reports
-├── LICENSE                 # Apache License 2.0
+├── LICENSE                 # Prime Open-Source License (POSL) v1.0
 ├── NOTICE                  # Third-party attributions
 ├── THIRD_PARTY_NOTICES.md  # Pretrained model & evaluation tool notices
 ├── README.md               # v3 directory guide
@@ -162,8 +162,8 @@ python3 -m unittest discover -s v3/g2p/tests -v
 
 ## Licensing & Attribution
 
-- **PrimeTTS v3**: Licensed under the **Apache License, Version 2.0** — see [`LICENSE`](LICENSE) (and [`v3/LICENSE`](v3/LICENSE)).
+- **PrimeTTS v3**: Licensed under the **Prime Open-Source License (POSL) v1.0** (`LicenseRef-Prime-Open-Source-1.0`) — see [`LICENSE`](LICENSE) (and [`v3/LICENSE`](v3/LICENSE)).
 - **Third-Party Attributions**: See [`NOTICE`](NOTICE), [`v3/THIRD_PARTY_NOTICES.md`](v3/THIRD_PARTY_NOTICES.md), and [`v3/g2p/THIRD_PARTY_NOTICES.md`](v3/g2p/THIRD_PARTY_NOTICES.md).
   - **`kyutai/mimi`** ([Hugging Face](https://huggingface.co/kyutai/mimi)): Licensed under **CC-BY-4.0** by Kyutai (Défossez et al., *Moshi: a speech-text foundation model for real-time dialogue*, 2024). Used strictly as a frozen 12.5 Hz training encoder and copy-synthesis reference ceiling.
   - **`prime-g2p-tw` bundled data**: CMU Pronouncing Dictionary (BSD-2-Clause), OpenCC character mappings (Apache-2.0), and Unicode Unihan readings (Unicode License v3).
-- PrimeTTS v2.1 lives on the [`custom-runtime`](https://github.com/vieenrose/prime-tts/tree/custom-runtime) branch under POSL 1.0.
+- PrimeTTS v2.1 lives on the [`custom-runtime`](https://github.com/vieenrose/prime-tts/tree/custom-runtime) branch under POSL v1.0.

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-Prime-Open-Source-1.0
 """Select, filter and split the Phase 1A audio (encoder-independent). Writes <root>/manifest/*.jsonl.
 
 Splits: train, dev, eval_en (LibriTTS-R test.clean) and eval_zhtw (held-out Common Voice speakers).

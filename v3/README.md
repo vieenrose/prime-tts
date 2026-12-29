@@ -1,6 +1,6 @@
 # PrimeTTS v3 (`v3/`)
 
-This directory contains the **Apache-2.0** source code, evaluation sets, and reports for **PrimeTTS v3 (`PrimeCALM-16k`)**.
+This directory contains the **Prime Open-Source License (POSL) v1.0** source code, evaluation sets, and reports for **PrimeTTS v3 (`PrimeCALM-16k`)**.
 
 For the full project overview, architecture diagram, roadmap, and verified benchmark tables across Phases 0, 1A, and 1B, see the repository root [`README.md`](../README.md).
 
@@ -11,7 +11,7 @@ For the full project overview, architecture diagram, roadmap, and verified bench
 | [`codec/`](codec/) | **Phase 1A**: `PrimeDec-16k` causal 16 kHz streaming decoder, `LinearVAEBottleneck` (`512 → 32`), `kyutai/mimi` wrapper, training/eval/ONNX export scripts, and [`PHASE1A_REPORT.md`](codec/PHASE1A_REPORT.md) (`zhtw_v2` follow-up in progress). |
 | [`g2p/`](g2p/) | **Phase 1B**: `prime-g2p-tw` bilingual `zh-TW` + English frontend (`PolyNet` + `OOVNet`), data provenance, training/relabeling scripts, unit tests, edge latency benchmarks, and [`PHASE1B_REPORT.md`](g2p/PHASE1B_REPORT.md). |
 | [`eval/`](eval/) | Frozen G2P evaluation suites (`eval_v3_60`, `tw_polyphones_300`, `tw_confirm_120`, `eval_big`) and `eval_g2p.py`. |
-| [`LICENSE`](LICENSE) | Apache License, Version 2.0 (applies to `v3/` and `v3_phase0/`). |
+| [`LICENSE`](LICENSE) | Prime Open-Source License (POSL) v1.0 (applies to `v3/` and `v3_phase0/`). |
 | [`NOTICE`](NOTICE) | Copyright and third-party attributions, including **CC-BY-4.0** attribution for `kyutai/mimi` weights. |
 | [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) | Detailed third-party model and evaluation tool notices (see also [`g2p/THIRD_PARTY_NOTICES.md`](g2p/THIRD_PARTY_NOTICES.md)). |
 

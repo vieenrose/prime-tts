@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-Prime-Open-Source-1.0
 """Jointly train LinearVAEBottleneck (512 -> 32) and PrimeDec-16k with on-the-fly frozen kyutai/mimi encoding.
 
 Zero disk latent cache: reads raw audio directly from manifest/{train,dev}.jsonl (with per-worker

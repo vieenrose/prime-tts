@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-Prime-Open-Source-1.0
 """Encode every manifest utterance with frozen open kyutai/mimi (512-d @ 12.5 Hz).
 
 Writes per split under <root>/<out>/:

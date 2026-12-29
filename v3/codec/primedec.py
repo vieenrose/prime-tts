@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-Prime-Open-Source-1.0
 """PrimeDec-16k: causal ConvNeXt (12.5 -> 50 -> 200 Hz) + 4-band MB-iSTFT head + PQMF synthesis,
 plus LinearVAEBottleneck (512 -> 32, ~16.4k params) trained jointly on frozen kyutai/mimi latents.
 

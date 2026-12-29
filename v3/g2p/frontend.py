@@ -1,4 +1,4 @@
-"""prime-g2p-tw runtime (Apache-2.0): Taiwan Mandarin + English text -> phone/tone/lang/dialect ids.
+"""prime-g2p-tw runtime (POSL v1.0): Taiwan Mandarin + English text -> phone/tone/lang/dialect ids.
 
 Only numpy and onnxruntime are needed at run time.
 

@@ -1,4 +1,4 @@
-# Taiwan single-character readings that differ from Unihan's primary value. Hand-authored (Apache-2.0);
+# Taiwan single-character readings that differ from Unihan's primary value. Hand-authored (POSL v1.0);
 # the first 18 come from the project's own data/tw_readings/char_overrides.tsv.
 期	ㄑㄧˊ
 質	ㄓˊ

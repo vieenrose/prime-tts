@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-Prime-Open-Source-1.0
 """Export PrimeDec-16k to a stateful ONNX graph (same I/O contract as the Phase 0 dec.onnx:
 z, s0..sN -> wav, n0..nN) and check streaming-vs-batch parity in onnxruntime (< 1e-5).
 Usage: python export_onnx.py out.onnx [--ckpt ema.pt] [--variant base]

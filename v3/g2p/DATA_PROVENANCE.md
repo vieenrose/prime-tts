@@ -4,9 +4,9 @@
 
 | File | Origin | License |
 |---|---|---|
-| `polyphones.src` | Hand-authored for this work (by an AI assistant under the owner's direction); no dictionary copied | Apache-2.0 |
-| `lexicon_tw.tsv`, `tw_overrides.tsv` | Hand-authored; a few entries come from the project's own `data/tw_readings/word_overrides.tsv` | Apache-2.0 |
-| `tw_chars.tsv` | Project's `data/tw_readings/char_overrides.tsv` (first rows) plus hand-authored Taiwan readings | Apache-2.0 |
+| `polyphones.src` | Hand-authored for this work (by an AI assistant under the owner's direction); no dictionary copied | POSL v1.0 |
+| `lexicon_tw.tsv`, `tw_overrides.tsv` | Hand-authored; a few entries come from the project's own `data/tw_readings/word_overrides.tsv` | POSL v1.0 |
+| `tw_chars.tsv` | Project's `data/tw_readings/char_overrides.tsv` (first rows) plus hand-authored Taiwan readings | POSL v1.0 |
 | `chars.tsv` | Unicode Unihan `kMandarin` (second value = zh-Hant where two are given), converted to bopomofo; <https://www.unicode.org/Public/UCD/latest/ucd/Unihan.zip> | Unicode License v3 |
 | `s2tw.tsv` | OpenCC `STCharacters.txt` + `TWVariants.txt`, character level only; <https://github.com/BYVoid/OpenCC> | Apache-2.0 |
 | `cmudict.txt.gz` | `cmudict.dict` from <https://github.com/cmusphinx/cmudict> (first pronunciation of each word) | BSD-2-Clause |

@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-Prime-Open-Source-1.0
 """Copy-synthesis gate on eval_en / eval_zhtw: gt, mimi_ref (upstream kyutai/mimi 32-cb ceiling), primedec_16k.
 
 Encodes audio on-the-fly with frozen kyutai/mimi (zero latent cache needed).

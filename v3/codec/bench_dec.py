@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: Apache-2.0
+# SPDX-License-Identifier: LicenseRef-Prime-Open-Source-1.0
 """Streaming decoder time per 80 ms frame (numpy + onnxruntime only, runs on the edge boards).
 Usage: taskset -c 2,3 python bench_dec.py --threads 2 a.onnx [b.onnx ...]
 """
