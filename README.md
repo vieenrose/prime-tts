@@ -90,7 +90,7 @@ PrimeTTS v3 supports zero-shot speaker adaptation without fine-tuning:
 | **Phase 1A** | `PrimeDec-16k` causal 16 kHz decoder (`kyutai/mimi` + `512→32` VAE) | **PASS (`zhtw_v2`)** | [`v3/codec/PHASE1A_REPORT.md`](v3/codec/PHASE1A_REPORT.md) |
 | **Phase 1B** | `prime-g2p-tw` bilingual `zh-TW` + English G2P frontend | **PASS** | [`v3/g2p/PHASE1B_REPORT.md`](v3/g2p/PHASE1B_REPORT.md) |
 | **Phase 2** | `PrimeCALM-16k` acoustic model + LSD flow-map head (`26.14M`) | **PASS** | [`v3/acoustic/PHASE2_REPORT.md`](v3/acoustic/PHASE2_REPORT.md) |
-| **Phase 3** | Production streaming runtime (Python + C, `.pvoice`, CLI/HTTP) | **In Progress** | — |
+| **Phase 3** | Production streaming runtime (Python + C11, `.pvoice`, CLI & HTTP `/v1/audio/speech`) | **PASS** | [`v3/runtime/PHASE3_REPORT.md`](v3/runtime/PHASE3_REPORT.md) |
 
 ---
 
@@ -161,6 +161,21 @@ End-to-end unseen-speaker ONNX TTS (`phone_enc.onnx` + `backbone[.int8].onnx` + 
 
 Full training protocol, alignment design, FP32/INT8 tables, and streaming logs: [`v3/acoustic/PHASE2_REPORT.md`](v3/acoustic/PHASE2_REPORT.md).
 
+### Phase 3 — Production Streaming Runtime (`v3/runtime/`, Python + C11)
+
+PyTorch-free production inference stack (**52.04 MB** total INT8 ONNX bundle, **58–124 KB** binary `.pvoice` v1 speaker prefixes with CRC-32), clause-chunked 80 ms streaming, OpenAI-compatible HTTP server (`POST /v1/audio/speech`), and zero-Python C11 engine (`prime_tts_v3`) with full `prime-g2p-tw` parity:
+
+- **Parity & Quality (`eval_v3_60`)**: **60/60** exact Python-vs-C G2P parity (`phone_ids`, `tone_ids`, `lang_ids`), **> 0.9999** FP32 waveform correlation, **100.0% EOS** across all 360 runs, and **0.0859 CER** (3.011 UTMOS) for production C INT8 1-step LSD.
+- **Real Production C Benchmarks** (`prime_tts_v3`, real G2P + `.pvoice` + learned 3-way pointer/EOS, `medium` bilingual utterance):
+
+| Target Hardware | Config (INT8, 1-Step LSD) | TTFA | RTF | Underrun | Peak RSS |
+|---|---|---:|---:|---:|---:|
+| **Amlogic S905X5** (4× A510) | 4T single stream | **33.9 ms** | **0.1544** (6.5× RT) | **0.0 ms** | **108.9 MB** |
+| **Amlogic S905X5** (4× A510) | 4×1T concurrent streams | **84–116 ms** | **0.27–0.34** / stream (~13.7× agg.) | **0.0 ms** | **102–104 MB** / proc |
+| **DGX Spark** (Grace CPU) | 4T single stream | **3.4 ms** | **0.0162** (61.7× RT) | **0.0 ms** | **102.9 MB** |
+
+Full format spec, parity results, and runtime guide: [`v3/runtime/PHASE3_REPORT.md`](v3/runtime/PHASE3_REPORT.md), [`v3/runtime/README.md`](v3/runtime/README.md), and [`v3/runtime/FORMAT.md`](v3/runtime/FORMAT.md).
+
 ---
 
 ## Repository Structure
@@ -178,6 +193,7 @@ v3/                         # PrimeTTS v3 source code, eval sets, and reports
 ├── codec/                  # Phase 1A: PrimeDec-16k, LinearVAEBottleneck, Mimi wrapper, train/eval/export
 ├── g2p/                    # Phase 1B: prime-g2p-tw frontend, data builders, training, tests, benchmarks
 ├── acoustic/               # Phase 2: PrimeCALM-16k backbone + LSD head, CTC aligner, train/eval/export
+├── runtime/                # Phase 3: PyTorch-free Python + C11 streaming runtime, .pvoice, CLI, HTTP server
 └── eval/                   # Frozen G2P evaluation sets (eval_v3_60, tw_polyphones_300, tw_confirm_120, eval_big)
 
 v3_phase0/                  # Phase 0 untrained speed skeleton & edge benchmarks
@@ -197,12 +213,29 @@ Requires only Python 3 (stdlib) for the frontend text normalization, sandhi, and
 python3 -m unittest discover -s v3/g2p/tests -v
 ```
 
+### Production Streaming Runtime (`v3/runtime/`)
+
+```bash
+# 1. Enroll a 3-5 s speaker WAV into a .pvoice KV-cache prefix & pack a ~52 MB INT8 bundle
+python3 v3/runtime/enroll_voice.py --wav ref.wav --codec-ckpt ema_final.pt --backbone backbone.onnx --out ./voices/speaker.pvoice
+python3 v3/runtime/pack_bundle.py --out ./bundle --acoustic-dir ./onnx --codec-onnx primedec_16k.onnx --g2p-model-dir ./models_v2 --voices-dir ./voices --int8-only
+
+# 2. Python CLI & OpenAI-compatible HTTP streaming server (zero PyTorch)
+python3 v3/runtime/python/cli.py --bundle ./bundle --voice speaker --precision int8 --steps 1 --text "你好，歡迎使用 PrimeTTS v3。" --out out.wav
+python3 v3/runtime/python/server.py --bundle ./bundle --host 0.0.0.0 --port 8080 --precision int8 --steps 1
+
+# 3. C11 zero-Python streaming engine (ONNX Runtime C API)
+make -C v3/runtime/c ORT_DIR=/path/to/onnxruntime
+./v3/runtime/c/prime_tts_v3 --bundle ./bundle --voice speaker --int8 --steps 1 --threads 4 --text "Hello from PrimeTTS v3!" --out out.wav
+```
+
 ### Explore Scripts & Reports
 
 - **Phase 0 speed skeleton**: see [`v3_phase0/README.md`](v3_phase0/README.md) to build the C runner (`runner.c`), generate exact-shape ONNX graphs (`gen_models.py`), and reproduce edge benchmarks.
 - **Phase 1A codec (`PrimeDec-16k`)**: see [`v3/codec/primedec.py`](v3/codec/primedec.py), [`v3/codec/train.py`](v3/codec/train.py), [`v3/codec/export_onnx.py`](v3/codec/export_onnx.py), and [`v3/codec/PHASE1A_REPORT.md`](v3/codec/PHASE1A_REPORT.md).
 - **Phase 1B G2P (`prime-g2p-tw`)**: see [`v3/g2p/frontend.py`](v3/g2p/frontend.py), [`v3/g2p/models.py`](v3/g2p/models.py), [`v3/g2p/DATA_PROVENANCE.md`](v3/g2p/DATA_PROVENANCE.md), and [`v3/g2p/PHASE1B_REPORT.md`](v3/g2p/PHASE1B_REPORT.md).
 - **Phase 2 acoustic model (`PrimeCALM-16k`)**: see [`v3/acoustic/model.py`](v3/acoustic/model.py), [`v3/acoustic/train.py`](v3/acoustic/train.py), [`v3/acoustic/export_onnx.py`](v3/acoustic/export_onnx.py), [`v3/acoustic/infer.py`](v3/acoustic/infer.py), and [`v3/acoustic/PHASE2_REPORT.md`](v3/acoustic/PHASE2_REPORT.md).
+- **Phase 3 production runtime**: see [`v3/runtime/README.md`](v3/runtime/README.md), [`v3/runtime/FORMAT.md`](v3/runtime/FORMAT.md), and [`v3/runtime/PHASE3_REPORT.md`](v3/runtime/PHASE3_REPORT.md).
 
 ## Licensing & Attribution
 
