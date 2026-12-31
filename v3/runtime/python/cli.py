@@ -32,7 +32,8 @@ def main():
     ap.add_argument("--precision", choices=("int8", "fp32"), default="int8", help="Model precision")
     ap.add_argument("--threads", type=int, default=4, help="ONNX Runtime intra-op CPU threads")
     ap.add_argument("--seed", type=int, default=1234, help="PRNG seed")
-    ap.add_argument("--temp", type=float, default=0.7, help="Initial noise temperature")
+    ap.add_argument("--temp", type=float, default=0.45, help="Initial noise temperature")
+    ap.add_argument("--no-normalize", action="store_true", help="Disable loudness normalizer / peak limiter")
     ap.add_argument("--no-chunk", action="store_true", help="Disable clause-level streaming chunking")
     ap.add_argument("--verify", action="store_true", help="Verify bundle SHA-256 checksums before loading")
     a = ap.parse_args()
@@ -53,6 +54,7 @@ def main():
             temp=a.temp,
             seed=a.seed,
             chunked=not a.no_chunk,
+            normalize=not a.no_normalize,
             stats=stats,
         ):
             out_buf.write(float_to_pcm16(pcm))
@@ -66,6 +68,7 @@ def main():
             temp=a.temp,
             seed=a.seed,
             chunked=not a.no_chunk,
+            normalize=not a.no_normalize,
         )
         write_wav(a.out.expanduser(), wav, sample_rate=tts.sample_rate)
         print(json.dumps(stats.to_dict()), flush=True)

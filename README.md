@@ -166,6 +166,8 @@ Full training protocol, alignment design, FP32/INT8 tables, and streaming logs: 
 
 ### Phase 3 — Production Streaming Runtime (`v3/runtime/`, Python + C11)
 
+> The C11 CER, UTMOS, speed and RSS figures were measured before the C11 runtime switched to `temp=0.45` with loudness normalization; see the note in [`v3/runtime/PHASE3_REPORT.md`](v3/runtime/PHASE3_REPORT.md).
+
 PyTorch-free production inference stack (**52.04 MB** total INT8 ONNX bundle, **58–124 KB** binary `.pvoice` v1 speaker prefixes with CRC-32), clause-chunked 80 ms streaming, OpenAI-compatible HTTP server (`POST /v1/audio/speech`), and zero-Python C11 engine (`prime_tts_v3`) with full `prime-g2p-tw` parity:
 
 - **Parity & Quality (`eval_v3_60`)**: **60/60** exact Python-vs-C G2P parity (`phone_ids`, `tone_ids`, `lang_ids`), **> 0.9999** FP32 waveform correlation, **100.0% EOS** across all 360 runs, and **0.0859 CER** (3.011 UTMOS) for production C INT8 1-step LSD.

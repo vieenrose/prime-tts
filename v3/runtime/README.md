@@ -9,6 +9,8 @@ PyTorch-free production inference runtimes (Python + C) for **PrimeTTS v3 (`Prim
 
 ---
 
+> C11 and Python share the same defaults: `temp=0.45` and streaming loudness normalization with a peak limiter. Pass `--no-normalize` (C and Python CLI) for the raw decoder output.
+
 ## Directory Layout
 
 - [`FORMAT.md`](FORMAT.md): Self-contained bundle manifest (`bundle.json`) and binary `.pvoice` v1 format specification.

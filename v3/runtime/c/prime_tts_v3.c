@@ -214,11 +214,87 @@ static void apply_fade(float *pcm, size_t n, int fade_samples, int fade_in, int 
     }
 }
 
+/* ---- Loudness normalizer (port of StreamLoudnessNormalizer in python/engine.py) ----
+ * Active-speech-gated RMS-power EMA gain + soft-knee peak limiter. Keep the
+ * constants and the update order identical to the Python and web runtimes. */
+#define NORM_TARGET_RMS    0.10
+#define NORM_SILENCE_GATE  0.015
+#define NORM_MIN_GAIN      0.20
+#define NORM_MAX_GAIN      8.0
+#define NORM_ALPHA         0.25
+#define NORM_CLAUSE_ALPHA  0.50
+#define NORM_WARMUP_FRAMES 4
+#define NORM_ATTACK        128
+#define NORM_KNEE          0.90f
+#define NORM_CEILING       0.98f
+
+typedef struct {
+    int initialized;
+    double env_power;
+    double prev_gain;
+    int clause_active_count;
+} loudnorm_t;
+
+static void loudnorm_init(loudnorm_t *n) {
+    n->initialized = 0;
+    n->env_power = NORM_TARGET_RMS * NORM_TARGET_RMS;
+    n->prev_gain = 1.0;
+    n->clause_active_count = 0;
+}
+
+static double loudnorm_gain(double env_power) {
+    double rms = sqrt(env_power);
+    double g = NORM_TARGET_RMS / (rms > 1e-6 ? rms : 1e-6);
+    if (g < NORM_MIN_GAIN) g = NORM_MIN_GAIN;
+    if (g > NORM_MAX_GAIN) g = NORM_MAX_GAIN;
+    return g;
+}
+
+static void loudnorm_process(loudnorm_t *n, float *pcm, size_t len) {
+    if (len == 0) return;
+    double sum = 0.0;
+    for (size_t i = 0; i < len; i++) {
+        if (!isfinite(pcm[i])) pcm[i] = 0.0f;
+        sum += (double)(pcm[i] * pcm[i]);
+    }
+    double raw_power = sum / (double)len;
+    double start = n->prev_gain, end = n->prev_gain;
+    if (sqrt(raw_power) >= NORM_SILENCE_GATE) {
+        if (!n->initialized) {
+            n->env_power = raw_power;
+            n->initialized = 1;
+            start = end = loudnorm_gain(n->env_power);
+        } else {
+            double a = n->clause_active_count < NORM_WARMUP_FRAMES ? NORM_CLAUSE_ALPHA : NORM_ALPHA;
+            n->env_power = (1.0 - a) * n->env_power + a * raw_power;
+            end = loudnorm_gain(n->env_power);
+        }
+        n->clause_active_count++;
+    }
+
+    size_t ramp = (end < start && len > NORM_ATTACK) ? NORM_ATTACK : len;
+    float headroom = NORM_CEILING - NORM_KNEE;
+    if (headroom < 1e-4f) headroom = 1e-4f;
+    for (size_t i = 0; i < len; i++) {
+        double g = end;
+        if (ramp > 1 && i < ramp - 1) g = start + (end - start) * (double)i / (double)(ramp - 1);
+        float y = pcm[i] * (float)g;
+        float ay = fabsf(y);
+        if (ay > NORM_KNEE) {
+            float lim = NORM_KNEE + headroom * tanhf((ay - NORM_KNEE) / headroom);
+            if (lim > NORM_CEILING) lim = NORM_CEILING;
+            y = y < 0.0f ? -lim : lim;
+        }
+        pcm[i] = y;
+    }
+    n->prev_gain = end;
+}
+
 /* ---- Public API ---- */
 ptts_synth_opts_t ptts_default_opts(void) {
     ptts_synth_opts_t o;
     o.steps = 1;
-    o.temp = 0.7f;
+    o.temp = 0.45f;
     o.seed = 1234;
     o.chunked = 1;
     o.first_weight = 8.0f;
@@ -226,6 +302,7 @@ ptts_synth_opts_t ptts_default_opts(void) {
     o.clause_pause_ms = 40.0f;
     o.fade_ms = 4.0f;
     o.max_frames = 250;
+    o.normalize = 1;
     return o;
 }
 
@@ -343,6 +420,9 @@ int ptts_synthesize_stream(
 
     ptts_phones_t *ph = (ptts_phones_t *)malloc(sizeof(ptts_phones_t));
 
+    loudnorm_t norm; /* one per utterance: gain carries across clauses */
+    loudnorm_init(&norm);
+
     for (int c = 0; c < nc; c++) {
         size_t clen = (size_t)(chunks[c].e - chunks[c].s);
         char *ctext = (char *)malloc(clen + 1);
@@ -357,6 +437,7 @@ int ptts_synthesize_stream(
         int L = ph->n;
         S->phones += L;
         if (L == 0) continue;
+        if (c > 0) norm.clause_active_count = 0;
 
         /* Phone encoder + backbone prefill on top of .pvoice KV prefix */
         double t_pre = now_ms();
@@ -462,6 +543,8 @@ int ptts_synthesize_stream(
             drop_vals(e->A, din, 1 + e->nstate);
             memcpy(dec_st, dout + 1, sizeof(OrtValue *) * (size_t)e->nstate);
             drop_vals(e->A, dout, 1);
+
+            if (opts.normalize) loudnorm_process(&norm, pcm, PTTS_FRAME_SAMPLES);
 
             int need_fi = (f == 0 && c > 0);
             int need_fo = (is_last && c + 1 < nc);

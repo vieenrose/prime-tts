@@ -3,6 +3,8 @@
 
 ## 1. Published Hugging Face Repositories
 
+> The commit hashes below are those that were verified. At the 2026-12-31 review the model repository was at `ada69feae3dc`, and its 27 `bundle.json` checksums matched.
+
 - **Model Repository**: https://huggingface.co/Luigi/PrimeTTS-v3 (public, commit `2850d0de49f136662d9cf0ccdf106015a897924e`)
   - 31 files total: `bundle.json` (with SHA-256 checksums for all 27 data/model/voice files), `README.md`, `LICENSE` (POSL v1.0), `NOTICE` (POSL v1.0 + CC-BY-4.0 Kyutai Mimi attribution).
   - INT8 inference footprint: **~52.0 MB** (`phone_enc.onnx` 5.1 MB, `backbone.int8.onnx` 23.2 MB, `lsd.onnx` 7.7 MB, `primedec_16k.onnx` 13.9 MB, `poly_int8.onnx` 1.7 MB, `oov_int8.onnx` 0.56 MB) + ~1.3 MB G2P lexicons + 3 bundled `.pvoice` prompts (`zhtw_default`, `zh_default`, `en_default`) + `voices/voices.json`.

@@ -31,7 +31,8 @@ V3_DIR = RUNTIME_DIR.parent
 if str(RUNTIME_DIR) not in sys.path:
     sys.path.insert(0, str(RUNTIME_DIR))
 
-from python.engine import PrimeTTSv3, chunk_text
+from python import cli
+from python.engine import PrimeTTSv3, SynthStats, chunk_text
 from python.pvoice import HEAD_DIM_DEFAULT, N_LAYERS_DEFAULT, load_pvoice, save_pvoice
 from python.server import create_server
 
@@ -97,6 +98,60 @@ def test_clause_chunking():
     en = "The new API supports streaming audio with very low latency. Please test it today!"
     ch_en = chunk_text(en, first=8.0, later=24.0)
     assert len(ch_en) == 2
+
+
+def test_cli_default_temp_and_normalize(monkeypatch, tmp_path):
+    seen = {}
+
+    class FakeTTS:
+        sample_rate = 16000
+
+        def __init__(self, *args, **kwargs):
+            pass
+
+        def synthesize(self, **kwargs):
+            seen.update(kwargs)
+            return np.zeros(1280, dtype=np.float32), SynthStats()
+
+    monkeypatch.setattr(cli, "PrimeTTSv3", FakeTTS)
+    argv = ["cli", "--bundle", str(tmp_path), "--text", "hi", "--out", str(tmp_path / "o.wav")]
+    monkeypatch.setattr(sys, "argv", argv)
+    cli.main()
+    assert seen["temp"] == 0.45 and seen["normalize"] is True
+    monkeypatch.setattr(sys, "argv", argv + ["--no-normalize"])
+    cli.main()
+    assert seen["normalize"] is False
+
+
+def test_server_default_temp():
+    seen = {}
+
+    class FakeTTS:
+        sample_rate = 16000
+        default_voice = "v"
+
+        def resolve_voice(self, voice):
+            return None
+
+        def synthesize(self, **kwargs):
+            seen.update(kwargs)
+            return np.zeros(1280, dtype=np.float32), SynthStats()
+
+    srv = create_server(FakeTTS(), host="127.0.0.1", port=0)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        req = urllib.request.Request(
+            f"http://127.0.0.1:{srv.server_address[1]}/v1/audio/speech",
+            data=json.dumps({"input": "hi", "stream": False}).encode(),
+            headers={"Content-Type": "application/json"},
+        )
+        with urllib.request.urlopen(req, timeout=10) as r:
+            assert r.status == 200
+            r.read()
+    finally:
+        srv.shutdown()
+        srv.server_close()
+    assert seen["temp"] == 0.45
 
 
 # ---------------------------------------------------------------------------
@@ -182,6 +237,24 @@ def test_python_vs_c_g2p_parity_eval60(tts_int8):
     assert not mismatches, f"{len(mismatches)}/60 G2P mismatches; first={mismatches[0][:2]}"
 
 
+def test_c_default_temp(tmp_path):
+    """The C binary's built-in default must itself be 0.45, independently of Python."""
+    if not CBIN_ENV or not Path(CBIN_ENV).exists() or not BUNDLE_ENV:
+        pytest.skip("PRIMETTS_C_BIN / PRIMETTS_BUNDLE not set")
+
+    def run(name, *extra):
+        out = tmp_path / name
+        subprocess.run(
+            [CBIN_ENV, "--bundle", BUNDLE_ENV, "--fp32", "--text", "你好世界。", "--out", str(out), *extra],
+            capture_output=True, check=True,
+        )
+        return out.read_bytes()
+
+    default = run("default.wav")
+    assert default == run("t045.wav", "--temp", "0.45")
+    assert default != run("t070.wav", "--temp", "0.7")
+
+
 def test_python_vs_c_audio_parity(tts_int8, tmp_path):
     if not CBIN_ENV or not Path(CBIN_ENV).exists():
         pytest.skip("PRIMETTS_C_BIN not set")
@@ -214,7 +287,26 @@ def test_python_vs_c_audio_parity(tts_int8, tmp_path):
     assert corr > 0.9999, f"Low Py vs C FP32 correlation: {corr:.6f} (max_err={max_err:.4e})"
     assert max_err < 1e-3, f"Py vs C FP32 max audio diff too high: {max_err:.4e}"
 
-    # 2. INT8 streaming sanity check in C
+    # 2. Same parity on multi-clause mixed text for every bundled voice (covers the
+    #    per-clause normalizer reset), with and without the normalizer.
+    mixed = "明天起東北季風增強，北部氣溫下降。Please bring a jacket, and stay warm!"
+    for name in tts_fp32.voices:
+        for normalize in (True, False):
+            py_wav, py_stats = tts_fp32.synthesize(mixed, voice=name, rng_mode="xorshift", normalize=normalize)
+            out = tmp_path / f"c_{name}_{int(normalize)}.wav"
+            cmd_m = [CBIN_ENV, "--bundle", BUNDLE_ENV, "--fp32", "--voice", name,
+                     "--text", mixed, "--out", str(out)]
+            if not normalize:
+                cmd_m.append("--no-normalize")
+            c_m = json.loads(subprocess.run(cmd_m, capture_output=True, text=True, check=True).stdout.strip())
+            with wave.open(str(out), "rb") as wf:
+                w = np.frombuffer(wf.readframes(wf.getnframes()), dtype="<i2").astype(np.float32) / 32767.0
+            ref = np.clip(py_wav, -1.0, 1.0)
+            assert c_m["chunks"] >= 2
+            assert c_m["frames"] == py_stats.frames and len(w) == len(ref), (name, normalize)
+            assert float(np.abs(w - ref).max()) < 1e-3, (name, normalize, float(np.abs(w - ref).max()))
+
+    # 3. INT8 streaming sanity check in C
     c_i8_wav = tmp_path / "c_int8.wav"
     cmd_i8 = [
         CBIN_ENV, "--bundle", BUNDLE_ENV, "--int8", "--threads", "4",

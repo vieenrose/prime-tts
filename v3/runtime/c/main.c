@@ -82,7 +82,8 @@ static void usage(const char *prog) {
         "  --int8 | --fp32       Precision (default --int8)\n"
         "  --threads <N>         CPU threads (default 4)\n"
         "  --seed <N>            PRNG seed (default 1234)\n"
-        "  --temp <F>            Noise temperature (default 0.7)\n"
+        "  --temp <F>            Noise temperature (default 0.45)\n"
+        "  --no-normalize        Disable loudness normalizer / peak limiter\n"
         "  --no-chunk            Disable clause-level chunking\n"
         "  --runs <N> --warmup <N> --tag <str>\n", prog);
 }
@@ -113,6 +114,7 @@ int main(int argc, char **argv) {
         else if (strcmp(argv[i], "--stdout-pcm") == 0) stdout_pcm = 1;
         else if (strcmp(argv[i], "--dump-g2p") == 0) dump_g2p = 1;
         else if (strcmp(argv[i], "--no-chunk") == 0) opts.chunked = 0;
+        else if (strcmp(argv[i], "--no-normalize") == 0) opts.normalize = 0;
         else { usage(argv[0]); return 1; }
     }
 

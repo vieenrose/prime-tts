@@ -16,6 +16,8 @@ Phase 3 delivers the complete, **PyTorch-free** production streaming inference s
 
 ## 2. Verification & Python-vs-C Parity
 
+> **Note (2026-12-31).** The quality, speed and memory figures in this report were measured with the earlier C11 defaults (`temp=0.7`, no loudness normalizer) and have not been re-measured. The C11 runtime now defaults to `temp=0.45` and applies the same `StreamLoudnessNormalizer` as the Python and web runtimes (`--no-normalize` disables it). Parity was re-run with the new defaults: `test_runtime.py` 9/9, including multi-clause mixed zh-TW/EN text with all three bundled voices, with and without the normalizer (FP32).
+
 Executed `v3/runtime/tests/test_runtime.py` against the assembled INT8 + FP32 bundle (3 enrolled unseen-speaker voices: `zhtw_default`, `zh_default`, `en_default`):
 
 | Test Suite | Result | Notes |

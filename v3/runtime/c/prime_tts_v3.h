@@ -67,7 +67,7 @@ typedef struct {
 
 typedef struct {
     int steps;           /* 1 or 2 (default 1) */
-    float temp;          /* default 0.7f */
+    float temp;          /* default 0.45f */
     uint32_t seed;       /* default 1234 */
     int chunked;         /* 1 = clause chunking (default), 0 = single pass */
     float first_weight;  /* default 8.0f */
@@ -75,6 +75,7 @@ typedef struct {
     float clause_pause_ms; /* default 40.0f */
     float fade_ms;       /* default 4.0f */
     int max_frames;      /* default 250 per clause */
+    int normalize;       /* 1 = loudness normalizer + peak limiter (default), 0 = raw decoder output */
 } ptts_synth_opts_t;
 
 typedef struct ptts_engine ptts_engine_t;

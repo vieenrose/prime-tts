@@ -116,7 +116,7 @@ def make_handler(tts: PrimeTTSv3, synth_lock: threading.Lock, default_steps: int
                 self._send_json(400, {"error": "steps must be 1 or 2"})
                 return
             seed = int(req.get("seed", 1234))
-            temp = float(req.get("temp", 0.7))
+            temp = float(req.get("temp", 0.45))
             stream = bool(req.get("stream", True))
             chunked_text = bool(req.get("chunked", True))
 

@@ -16,6 +16,8 @@ Third-Party Attributions
    Usage: The lazy-loaded `voice_enc.int8.onnx` model fetched from
    Luigi/PrimeTTS-v3 embeds the frozen 12.5 Hz kyutai/mimi audio encoder
    composed with PrimeTTS v3's POSL v1.0 LinearVAEBottleneck (512 -> 32).
+   Modifications: exported to ONNX and quantized to INT8. The resulting
+   voice_enc.int8.onnx is distributed under CC-BY-4.0, not POSL v1.0.
 
 2. ONNX Runtime Web (onnxruntime-web)
    License: MIT License
@@ -23,3 +25,27 @@ Third-Party Attributions
 3. CMU Pronouncing Dictionary (cmudict) — BSD-2-Clause
 4. OpenCC (BYVoid/OpenCC) — Apache-2.0
 5. Unicode Unihan Database — Unicode License v3
+
+===========================================================================
+
+Training datasets
+-----------------
+The PrimeTTS v3 weights were trained on the following datasets. The audio
+itself is not redistributed here.
+
+- LibriTTS-R (Koizumi et al., 2023), CC-BY-4.0, https://www.openslr.org/141/
+- AISHELL-3 (Shi et al., 2020), Apache-2.0, https://www.openslr.org/93/
+- Mozilla Common Voice zh-TW, CC0-1.0, https://commonvoice.mozilla.org/
+
+Default voice prompts
+---------------------
+The .pvoice files in Luigi/PrimeTTS-v3 are key/value caches computed from short
+prompts of real speakers in the evaluation splits of these datasets:
+
+- en_default:   LibriTTS-R test.clean, speaker 4077 (CC-BY-4.0); first
+                62 latent frames of the utterance, otherwise unmodified.
+- zh_default:   AISHELL-3 test set, speaker SSB1872, utterance SSB18720172
+                (Apache-2.0); trimmed and level-normalized (identified by
+                similarity, not an exact match).
+- zhtw_default: Common Voice zh-TW held-out speaker (CC0-1.0); leading and
+                trailing silence trimmed.
